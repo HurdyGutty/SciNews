@@ -1,0 +1,71 @@
+# Dependencies
+node_modules/
+jspm_packages/
+web_modules/
+
+# Build & Production Outputs
+dist/
+build/
+out/
+.next/
+.nuxt/
+.cache/
+.parcel-cache/
+html/
+lib-cov/
+coverage/
+*.lcov
+.nyc_output
+
+# Environment Variables & Secrets (CRITICAL)
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+*.env
+*.pem
+*.key
+*.cert
+
+# Database & Migrations Secrets
+# (Note: Actual SQL schema migrations in prisma/migrations/ should be committed, 
+# but temporary SQLite databases or local db/credentials must be ignored)
+*.db
+*.db-journal
+*.sqlite
+*.sqlite-journal
+postgres-data/
+
+# IDEs & Editors
+.vscode/
+!.vscode/extensions.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+.project
+.classpath
+.settings/
+*.sublime-project
+*.sublime-workspace
+
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# System Files
+.DS_Store
+Thumbs.db
+ehthumbs.db
+[Dd]esktop.ini
+
+# Testing
+.vitest/
+.test/
