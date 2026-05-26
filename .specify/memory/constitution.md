@@ -36,7 +36,7 @@ The absolute primary goal is fulfilling the complete functional requirements spe
     *   **Must-Read Scoring (Chấm điểm paper đáng đọc)**: Calculate and assign ratings to papers to highlight high-value reads.
 
 ### II. Layered Architecture & Separation of Concerns (MVC + Service Layer)
-*   **Layered Folder Structure**: The backend must adhere to a strict Layered Architecture (MVC with a Service layer), organizing code cleanly into `models`, `controllers`, `services`, and client-side `views` directories.
+*   **Layered Folder Structure & Decoupled Presentation**: The system must adhere to a strict Layered Architecture. The backend is organized cleanly into `models` (or Prisma schemas/clients), `controllers`, and `services` directories. The presentation layer must be a completely decoupled frontend Single Page Application (SPA) living in a separate client directory (such as `frontend/` or `src/client/`) to prevent any old-school server-side template views from being rendered directly by the Express backend.
 *   **Separation of Concerns**:
     *   **Web Server Mechanics Layer (Controllers/Routes)**: Express controllers and routes must strictly handle HTTP parsing, status codes, request routing, and sending responses. They must contain no business domain logic.
     *   **Business Logic Layer (Services)**: Business domain logic must be completely decoupled and encapsulated into dedicated, standalone Service modules. Services should be independent of direct web framework wrappers, making them completely mockable and testable in isolation.
