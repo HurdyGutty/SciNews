@@ -1,12 +1,143 @@
-# Technical Blueprint: Database & Authentication (plan.md)
+# Implementation Plan: Database & Authentication
 
-This document details the database schema blueprint and the structured directory paths for the Express MVC+Service backend.
+**Branch**: `001-database-and-auth` | **Date**: 2026-05-27 | **Spec**: `specs/database-and-auth/spec.md`
 
----
+**Input**: Feature specification from `/specs/database-and-auth/spec.md`
 
-## 1. Database Schema Blueprint (Prisma ORM)
+**Note**: This plan follows `.specify/templates/plan-template.md` and is checked against `.specify/memory/constitution.md`.
 
-Below is the complete, production-grade Prisma schema modeling users, topics, papers, subscriptions, and favorites, with fully defined types, cascade actions, indexes, and natural keys.
+## Summary
+
+Implement the database and authentication foundation for PaperTracker & Summarizer. The feature delivers secure registration/login, protected user access, user-managed tracking topics, arXiv paper metadata storage with duplicate prevention, cache-first abstract summarization, paper feed/search/detail support, favorites, and SSE updates. The technical approach uses a TypeScript Express backend with strict MVC + Service separation, PostgreSQL with Prisma, a decoupled React TypeScript SPA frontend, and Vitest-based test-first validation.
+
+## Technical Context
+
+**Language/Version**: TypeScript on Node.js LTS for backend; TypeScript for frontend
+
+**Primary Dependencies**: Express.js, Prisma ORM, Zod, bcrypt or equivalent password hashing, JWT or HTTP-only session support, arXiv API/XML parsing utilities, external LLM/summarization client abstraction, React, Vite, React Router, React Hook Form, Tailwind CSS
+
+**Storage**: PostgreSQL via Prisma schema and migrations
+
+**Testing**: Vitest for unit, service, integration, and contract-style API tests
+
+**Target Platform**: Web application with backend REST/SSE API server and decoupled browser SPA frontend
+
+**Project Type**: Web application with separate backend and frontend projects
+
+**Performance Goals**: Paper feed must be paginated; summarization must return cached summaries without repeated external calls; arXiv fetching must never exceed 1 request per 3 seconds; backend services must remain independently testable without launching the full HTTP server
+
+**Constraints**: Must follow MVC + Service separation; controllers must not contain business logic; frontend must not be rendered by Express views; arXiv calls must be serialized/throttled; paper ingestion must use deterministic arXiv ID and conflict-safe writes; SSE must clean up resources on `req.on('close')`; error boundaries must be explicit and graceful
+
+**Scale/Scope**: MVP supports multiple registered users, global topics, per-user topic subscriptions, shared paper storage, per-user favorites, paper feed/search/detail, summary caching, and SSE paper/fetch/summary notifications. Advanced recommendations, duplicate detection, trends, and scoring are planned as later user-story slices.
+
+## Constitution Check
+
+*GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
+
+- **I. Core Functional Requirements**: PASS — plan covers authentication, topic management, automatic arXiv fetching, metadata storage, abstract summarization, feed/search/detail, favorites, SSE notifications, and advanced capabilities.
+- **II. Layered Architecture & Separation of Concerns**: PASS — backend structure separates routes/controllers, services, models/Prisma, middleware, and validators. Controllers remain HTTP-only; services own business rules.
+- **III. Frontend Tech Stack**: PASS — frontend is a decoupled React TypeScript Vite SPA using React Router, React Hook Form, and Tailwind CSS.
+- **IV. Backend Tech Stack**: PASS — backend uses Express.js with TypeScript, PostgreSQL, and Prisma ORM.
+- **V. TypeScript First**: PASS — all planned application code is TypeScript-first.
+- **VI. Real-Time Data Syncing & SSE Connection Lifecycle**: PASS — SSE is planned and handlers must clean up listeners/timers/resources via `req.on('close')`.
+- **VII. Clean Error Boundaries**: PASS — validators, auth middleware, typed service errors, and centralized error middleware are planned.
+- **VIII. Third-Party API & Scraper Isolation**: PASS — arXiv fetching is isolated in service code, serialized/throttled to 1 request per 3 seconds, duplicate-safe by arXiv ID, and summarization is cache-first.
+- **IX. Test-First (TDD)**: PASS — Vitest service and integration tests are planned before core implementation completion.
+- **X. Spec-Kit Planning Compliance**: PASS — this document follows the local spec-kit implementation plan template and references the feature specification.
+
+## Project Structure
+
+### Documentation (this feature)
+
+```text
+specs/database-and-auth/
+├── plan.md              # This file (/speckit.plan command output)
+├── spec.md              # Feature specification
+├── research.md          # Phase 0 output (/speckit.plan command)
+├── data-model.md        # Phase 1 output (/speckit.plan command)
+├── quickstart.md        # Phase 1 output (/speckit.plan command)
+├── contracts/           # Phase 1 output (/speckit.plan command)
+└── tasks.md             # Phase 2 output (/speckit.tasks command - NOT created by /speckit.plan)
+```
+
+### Source Code (repository root)
+
+```text
+backend/
+├── prisma/
+│   └── schema.prisma
+├── src/
+│   ├── controllers/
+│   │   ├── auth.controller.ts
+│   │   ├── topic.controller.ts
+│   │   ├── paper.controller.ts
+│   │   ├── favorite.controller.ts
+│   │   └── sse.controller.ts
+│   ├── services/
+│   │   ├── auth.service.ts
+│   │   ├── topic.service.ts
+│   │   ├── paper.service.ts
+│   │   ├── favorite.service.ts
+│   │   ├── arxiv.service.ts
+│   │   ├── summarization.service.ts
+│   │   └── sse.service.ts
+│   ├── models/
+│   │   └── prisma.ts
+│   ├── validators/
+│   │   ├── auth.schema.ts
+│   │   ├── topic.schema.ts
+│   │   └── paper.schema.ts
+│   ├── routes/
+│   │   ├── auth.routes.ts
+│   │   ├── topic.routes.ts
+│   │   ├── paper.routes.ts
+│   │   ├── favorite.routes.ts
+│   │   ├── sse.routes.ts
+│   │   └── index.ts
+│   ├── middleware/
+│   │   ├── auth.middleware.ts
+│   │   └── error.middleware.ts
+│   └── server.ts
+└── tests/
+    ├── contract/
+    ├── integration/
+    └── unit/
+
+frontend/
+├── src/
+│   ├── components/
+│   ├── pages/
+│   ├── services/
+│   ├── hooks/
+│   └── routes/
+└── tests/
+```
+
+**Structure Decision**: Use the spec-kit web application structure with separate `backend/` and `frontend/` directories. The backend follows the constitution's MVC + Service Layer and the frontend remains a decoupled SPA.
+
+## Phase 0: Research
+
+Research must resolve these decisions before final design artifacts:
+
+- Authentication transport: JWT bearer token vs HTTP-only session cookie.
+- Password hashing configuration: bcrypt or equivalent settings.
+- Canonical arXiv ID format: whether version suffixes are stripped for deduplication.
+- Paper metadata shape: authors/categories as JSON/arrays initially or normalized tables later.
+- arXiv throttling design: queue/lock implementation that guarantees 1 request per 3 seconds.
+- Summarization provider boundary: interface that allows Vitest mocks and cache-first behavior.
+- SSE event schema: event names and payloads for paper/fetch/summary updates.
+
+## Phase 1: Design
+
+Design outputs to create after Phase 0:
+
+- `data-model.md`: User, Topic, UserTopic, Paper, PaperTopic, Favorite, SSE Event, and advanced analytics entities.
+- `contracts/`: REST and SSE contracts for auth, topics, papers, favorites, and real-time events.
+- `quickstart.md`: local setup, database migration, test, and development commands.
+
+### Database Schema Blueprint (Prisma ORM)
+
+Below is the planned Prisma schema modeling users, topics, papers, topic-paper associations, subscriptions, and favorites, with cascade actions, indexes, and natural keys.
 
 ```prisma
 datasource db {
@@ -18,13 +149,18 @@ generator client {
   provider = "prisma-client-js"
 }
 
+enum UserRole {
+  USER
+  ADMIN
+}
+
 /// Core User entity representing registered accounts
 model User {
   id           String      @id @default(uuid())
   username     String      @unique
   email        String      @unique
   passwordHash String
-  role         String      @default("USER")
+  role         UserRole    @default(USER)
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
   
@@ -37,13 +173,15 @@ model User {
 
 /// Global topics tracked by users
 model Topic {
-  id        String      @id @default(uuid())
-  name      String      @unique
-  createdAt DateTime    @default(now())
-  updatedAt DateTime    @updatedAt
+  id             String       @id @default(uuid())
+  name           String
+  normalizedName String       @unique
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
 
   // Relations
-  users     UserTopic[]
+  users          UserTopic[]
+  papers         PaperTopic[]
 
   @@map("topics")
 }
@@ -51,20 +189,39 @@ model Topic {
 /// Paper entity storing metadata and generated summary.
 /// Uses the unique arXiv ID as a natural, deterministic primary key to prevent duplicate entries.
 model Paper {
-  id          String     @id // e.g. "arXiv:2304.12345"
+  id          String       @id // canonical arXiv ID
   title       String
-  abstract    String     @db.Text
-  authors     String     // Stored as formatted comma-separated list or JSON
+  abstract    String       @db.Text
+  authors     Json
+  categories  String[]     @default([])
   publishDate DateTime
   sourceLink  String
-  summary     String?    @db.Text // Nullable until asynchronously summarized
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
+  pdfLink     String?
+  summary     String?      @db.Text
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
 
   // Relations
+  topics      PaperTopic[]
   favoritedBy Favorite[]
 
+  @@index([publishDate])
   @@map("papers")
+}
+
+/// Explicit Join Table for associating papers with topics/queries that discovered them
+model PaperTopic {
+  paperId   String
+  topicId   String
+  query     String?
+  createdAt DateTime @default(now())
+
+  paper     Paper    @relation(fields: [paperId], references: [id], onDelete: Cascade)
+  topic     Topic    @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@id([paperId, topicId])
+  @@index([topicId])
+  @@map("paper_topics")
 }
 
 /// Explicit Join Table for many-to-many subscription mapping between Users and Topics
@@ -78,6 +235,7 @@ model UserTopic {
   topic     Topic    @relation(fields: [topicId], references: [id], onDelete: Cascade)
 
   @@id([userId, topicId])
+  @@index([topicId])
   @@map("user_topics")
 }
 
@@ -91,47 +249,50 @@ model Favorite {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   paper     Paper    @relation(fields: [paperId], references: [id], onDelete: Cascade)
 
+  @@index([paperId])
   @@id([userId, paperId])
   @@map("favorites")
 }
 ```
 
----
+### API Contract Summary
 
-## 2. Express Backend Architecture: Directory Layout
+| Method | Path | Purpose | Auth Required |
+| --- | --- | --- | --- |
+| `POST` | `/api/auth/register` | Create account | No |
+| `POST` | `/api/auth/login` | Authenticate user | No |
+| `GET` | `/api/auth/me` | Return current user | Yes |
+| `GET` | `/api/topics` | List topics/subscriptions | Yes |
+| `POST` | `/api/topics` | Create topic | Yes |
+| `PATCH` | `/api/topics/:topicId` | Update topic | Yes |
+| `DELETE` | `/api/topics/:topicId` | Delete topic | Yes |
+| `POST` | `/api/topics/:topicId/subscribe` | Subscribe | Yes |
+| `DELETE` | `/api/topics/:topicId/subscribe` | Unsubscribe | Yes |
+| `GET` | `/api/papers` | Paginated paper feed/search | Yes |
+| `GET` | `/api/papers/:paperId` | Paper detail | Yes |
+| `POST` | `/api/papers/:paperId/favorite` | Favorite paper | Yes |
+| `DELETE` | `/api/papers/:paperId/favorite` | Unfavorite paper | Yes |
+| `GET` | `/api/favorites` | User favorites | Yes |
+| `GET` | `/api/sse` | SSE stream | Yes |
 
-To fulfill the strict **Separation of Concerns** (Express HTTP layer decoupled from Prisma and business domain logic), the backend code is structured under a strict Layered MVC + Service hierarchy:
+## Phase 2: Task Planning Approach
 
-```
-src/
-├── controllers/          # HTTP web mechanics (parses req, returns res, sets status codes)
-│   ├── auth.controller.ts
-│   ├── topic.controller.ts
-│   └── paper.controller.ts
-│
-├── services/             # Pure business domain logic (TDD-testable, mockable, framework-free)
-│   ├── auth.service.ts
-│   ├── topic.service.ts
-│   ├── paper.service.ts
-│   └── sse.service.ts
-│
-├── models/               # Prisma schema, database clients, and custom type definitions
-│   └── prisma.ts
-│
-├── routes/               # Routing mappings connecting endpoints to Controllers
-│   ├── auth.routes.ts
-│   ├── topic.routes.ts
-│   └── paper.routes.ts
-│   └── index.ts
-│
-├── middleware/           # HTTP pre-processors (authentication, error handling, rate-limiters)
-│   ├── auth.middleware.ts
-│   └── error.middleware.ts
-│
-└── server.ts             # Server boots, configuration, database connection initialization
-```
+The `/speckit.tasks` workflow should create `tasks.md` grouped by phase and user story. Because the constitution mandates TDD with Vitest, tests for core behavior should be listed before implementation tasks.
 
-### Architectural Roles & Interactions:
-1.  **Routes** map paths (e.g., `/api/auth/register`) to dedicated **Controllers**.
-2.  **Controllers** handle Express-specific elements (extracting headers, request validation results, cookies, query parameters). They delegate actual application tasks directly to the **Services**.
-3.  **Services** contain pure, environment-independent business rules (e.g., comparing hash values, communicating with third-party APIs, enforcing rate limits, creating paper models). They make raw queries via **Prisma** but do not leak Express request/response cycles, rendering them completely testable in **Vitest** without launching an active HTTP server.
+Expected task phases:
+
+1. Setup shared TypeScript backend/frontend project structure.
+2. Foundational Prisma, environment, middleware, validation, error handling, and test infrastructure.
+3. US1 authentication vertical slice.
+4. US2 topic tracking vertical slice.
+5. US3 arXiv fetch and paper storage vertical slice.
+6. US4 feed/search/detail, summary caching, and favorites vertical slice.
+7. US5 SSE event delivery and cleanup vertical slice.
+8. US6 advanced recommendation and analytics vertical slice.
+9. Polish and cross-cutting hardening.
+
+## Complexity Tracking
+
+> **Fill ONLY if Constitution Check has violations that must be justified**
+
+No constitution violations are currently identified. Complexity tracking is not required at this stage.
