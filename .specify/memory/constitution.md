@@ -37,6 +37,7 @@ The absolute primary goal is fulfilling the complete functional requirements spe
 
 ### II. Frontend Tech Stack
 *   **Framework**: React (using TypeScript) for highly reactive and modular component architectures.
+*   **Bundler / Build Tool**: Vite for ultra-fast compilation, bundling, and hot module replacement (HMR).
 *   **Routing**: React Router for smooth, client-side single-page navigation.
 *   **Forms**: React Hook Form for lightweight, high-performance, and type-safe form validation and management.
 *   **Styling**: Tailwind CSS for high-fidelity, clean, and responsive design systems.
@@ -49,14 +50,19 @@ The absolute primary goal is fulfilling the complete functional requirements spe
 ### IV. TypeScript First
 We are using TypeScript for full type safety across both frontend and backend systems, ensuring robust compile-time validation and eliminating runtime type errors.
 
-### V. Real-Time Data Syncing
-For real-time client updates, implement Server-Sent Events (SSE) to notify the user interface instantly when new papers are fetched, processed, or summarized.
+### V. Real-Time Data Syncing & SSE Connection Lifecycle
+*   **SSE Implementation**: Server-Sent Events (SSE) must be used to notify the client user interface instantly when new papers are fetched, processed, or summarized.
+*   **Disconnect & Resource Cleanup**: Express SSE request handlers must explicitly listen to client disconnect events using `req.on('close')`. Upon disconnect, the server must cleanly clear all active interval/timeout handlers, release open event emitter bindings, and close connection resources to prevent severe server memory leaks.
 
 ### VI. Clean Error Boundaries
 All backend API endpoints and frontend components must cleanly handle error boundaries to maintain a resilient application state, prevent crashes, and show graceful fallback errors.
 
-### VII. Test-First (TDD)
-Every core feature starts with standalone, self-contained libraries with clear test suites. Ensure high coverage and predictable system behavior before integration.
+### VII. Third-Party API & Scraper Isolation
+*   **arXiv Rate-Limiting Guard**: All external fetching routines targeting the arXiv API must be strictly serialized and throttled to respect their maximum rate limit of 1 request per 3 seconds. Overlapping concurrent cron fetches are strictly forbidden.
+*   **Caching First**: To prevent unnecessary LLM API usage, the backend must check if a valid summary already exists for a specific paper entry before triggering a new external model summary call.
+
+### VIII. Test-First (TDD)
+Every core feature starts with standalone, self-contained libraries. We mandate the use of **Vitest** for TDD and unit/integration testing to guarantee extreme speed, compatibility with Vite configuration, and complete type safety.
 
 ## Governance
 This constitution supersedes all other practices. All pull requests, architecture decisions, and code modifications must adhere strictly to these principles.
