@@ -6,7 +6,7 @@
 
 **Status**: Draft
 
-**Input**: User description: "Create the database and authentication specification for a PaperTracker & Summarizer system that supports registration/login, user-managed tracking topics, automatic arXiv paper retrieval, paper metadata storage, abstract summarization, search/filtering, paper detail views, favorite papers, SSE notifications, and advanced recommendation/analytics capabilities. Strictly follow the spec-kit specification format and the project constitution."
+**Input**: User description: "Create the database and authentication specification for the SciNews system that supports registration/login, user-managed tracking topics, automatic arXiv paper retrieval, paper metadata storage, abstract summarization, search/filtering, paper detail views, favorite papers, SSE notifications, and advanced recommendation/analytics capabilities. Strictly follow the spec-kit specification format and the project constitution."
 
 ## User Scenarios & Testing *(mandatory)*
 

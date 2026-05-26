@@ -8,7 +8,7 @@
 
 ## Summary
 
-Implement the database and authentication foundation for PaperTracker & Summarizer. The feature delivers secure registration/login, protected user access, user-managed tracking topics, arXiv paper metadata storage with duplicate prevention, cache-first abstract summarization, paper feed/search/detail support, favorites, and SSE updates. The technical approach uses a TypeScript Express backend with strict MVC + Service separation, PostgreSQL with Prisma, a decoupled React TypeScript SPA frontend, and Vitest-based test-first validation.
+Implement the database and authentication foundation for SciNews. The feature delivers secure registration/login, protected user access, user-managed tracking topics, arXiv paper metadata storage with duplicate prevention, cache-first abstract summarization, paper feed/search/detail support, favorites, and SSE updates. The technical approach uses a TypeScript Express backend with strict MVC + Service separation, PostgreSQL with Prisma, a decoupled React TypeScript SPA frontend, and Vitest-based test-first validation.
 
 ## Technical Context
 

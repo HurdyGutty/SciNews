@@ -1,4 +1,4 @@
-# PaperTracker & Summarizer Constitution
+# SciNews Constitution
 
 ## Core Principles
 
