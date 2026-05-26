@@ -72,7 +72,10 @@ All backend API endpoints and frontend components must cleanly handle error boun
 ### IX. Test-First (TDD)
 Every core feature starts with standalone, self-contained libraries. We mandate the use of **Vitest** for TDD and unit/integration testing to guarantee extreme speed, compatibility with Vite configuration, and complete type safety.
 
+### X. Spec-Kit Planning Compliance
+All specifications, plans, and task lists must follow the local spec-kit templates. The implementation plan's Constitution Check must explicitly verify compliance with the principles above before implementation begins.
+
 ## Governance
 This constitution supersedes all other practices. All pull requests, architecture decisions, and code modifications must adhere strictly to these principles.
 
-**Version**: 1.0.0 | **Ratified**: 2026-05-26 | **Last Amended**: 2026-05-26
+**Version**: 1.1.0 | **Ratified**: 2026-05-26 | **Last Amended**: 2026-05-27
