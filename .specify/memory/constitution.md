@@ -10,7 +10,7 @@ The absolute primary goal is fulfilling the complete functional requirements spe
 2.  **Topic Management (Thêm, sửa, xóa chủ đề theo dõi)**
     *   Full CRUD capabilities allowing users to add, edit, and delete topics of interest (e.g., AI, Machine Learning, Stock Prediction, AI Agents, etc.).
 3.  **Automatic Paper Fetching (Tự động lấy paper mới theo chủ đề)**
-    *   The system must automatically retrieve new scientific articles from sources like arXiv based on the user's defined tracking topics.
+    *   The system must automatically retrieve new scientific articles from sources like arXiv based on the user's defined tracking topics. The arXiv search integration must support querying by keywords (từ khóa), topics (chủ đề), and author (tác giả).
 4.  **Metadata Storage (Lưu thông tin paper)**
     *   Save essential paper metadata to the database, including:
         *   Title (tiêu đề)
@@ -35,33 +35,41 @@ The absolute primary goal is fulfilling the complete functional requirements spe
     *   **Topic Trends (Thống kê xu hướng theo chủ đề)**: Generate analytics and statistics regarding popular topics over time.
     *   **Must-Read Scoring (Chấm điểm paper đáng đọc)**: Calculate and assign ratings to papers to highlight high-value reads.
 
-### II. Frontend Tech Stack
+### II. Layered Architecture & Separation of Concerns (MVC + Service Layer)
+*   **Layered Folder Structure**: The backend must adhere to a strict Layered Architecture (MVC with a Service layer), organizing code cleanly into `models`, `controllers`, `services`, and client-side `views` directories.
+*   **Separation of Concerns**:
+    *   **Web Server Mechanics Layer (Controllers/Routes)**: Express controllers and routes must strictly handle HTTP parsing, status codes, request routing, and sending responses. They must contain no business domain logic.
+    *   **Business Logic Layer (Services)**: Business domain logic must be completely decoupled and encapsulated into dedicated, standalone Service modules. Services should be independent of direct web framework wrappers, making them completely mockable and testable in isolation.
+    *   **Data Access Layer (Models/Prisma)**: Database access and schema definitions must remain completely abstracted. Services invoke models/Prisma clients but do not directly expose the database implementation details to the routing or presentation layers.
+
+### III. Frontend Tech Stack
 *   **Framework**: React (using TypeScript) for highly reactive and modular component architectures.
 *   **Bundler / Build Tool**: Vite for ultra-fast compilation, bundling, and hot module replacement (HMR).
 *   **Routing**: React Router for smooth, client-side single-page navigation.
 *   **Forms**: React Hook Form for lightweight, high-performance, and type-safe form validation and management.
 *   **Styling**: Tailwind CSS for high-fidelity, clean, and responsive design systems.
 
-### III. Backend Tech Stack
+### IV. Backend Tech Stack
 *   **Framework**: Express.js (using TypeScript) for designing robust, fast, and structured RESTful API endpoints.
 *   **Database**: PostgreSQL as the robust, relational database for secure storage of users, topics, papers, and recommendations.
 *   **ORM / Query Builder**: Prisma ORM for seamless, fully type-safe database queries, auto-generated TypeScript types, and intuitive schema migrations.
 
-### IV. TypeScript First
+### V. TypeScript First
 We are using TypeScript for full type safety across both frontend and backend systems, ensuring robust compile-time validation and eliminating runtime type errors.
 
-### V. Real-Time Data Syncing & SSE Connection Lifecycle
+### VI. Real-Time Data Syncing & SSE Connection Lifecycle
 *   **SSE Implementation**: Server-Sent Events (SSE) must be used to notify the client user interface instantly when new papers are fetched, processed, or summarized.
 *   **Disconnect & Resource Cleanup**: Express SSE request handlers must explicitly listen to client disconnect events using `req.on('close')`. Upon disconnect, the server must cleanly clear all active interval/timeout handlers, release open event emitter bindings, and close connection resources to prevent severe server memory leaks.
 
-### VI. Clean Error Boundaries
+### VII. Clean Error Boundaries
 All backend API endpoints and frontend components must cleanly handle error boundaries to maintain a resilient application state, prevent crashes, and show graceful fallback errors.
 
-### VII. Third-Party API & Scraper Isolation
+### VIII. Third-Party API & Scraper Isolation
 *   **arXiv Rate-Limiting Guard**: All external fetching routines targeting the arXiv API must be strictly serialized and throttled to respect their maximum rate limit of 1 request per 3 seconds. Overlapping concurrent cron fetches are strictly forbidden.
 *   **Caching First**: To prevent unnecessary LLM API usage, the backend must check if a valid summary already exists for a specific paper entry before triggering a new external model summary call.
+*   **Multi-Topic Overlap Guard (Data Duplication Risk)**: To prevent duplicate paper entries and unique-constraint database failures when search results for overlapping topics, keywords, or authors return identical papers, the system must enforce a unique, deterministic natural key (such as the unique `arXiv ID`) in the papers database schema. All fetching routines must implement an `upsert` or `INSERT ... ON CONFLICT DO NOTHING` strategy when storing newly retrieved papers.
 
-### VIII. Test-First (TDD)
+### IX. Test-First (TDD)
 Every core feature starts with standalone, self-contained libraries. We mandate the use of **Vitest** for TDD and unit/integration testing to guarantee extreme speed, compatibility with Vite configuration, and complete type safety.
 
 ## Governance
