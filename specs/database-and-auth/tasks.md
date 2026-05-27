@@ -20,14 +20,14 @@
 
 **Purpose**: Create the backend/frontend workspace, TypeScript tooling, and baseline test tooling.
 
-- [ ] T001 Create backend project structure in `backend/src/{controllers,services,models,validators,routes,middleware}` and `backend/tests/{unit,integration,contract}`
-- [ ] T002 Create frontend project structure in `frontend/src/{components,pages,services,hooks,routes}` and `frontend/tests`
-- [ ] T003 Initialize backend TypeScript package with Express, Prisma, Zod, bcrypt-compatible hashing, JWT, Vitest, and dev scripts in `backend/package.json`
-- [ ] T004 Initialize frontend React TypeScript Vite package with React Router, React Hook Form, Tailwind CSS, and Vitest in `frontend/package.json`
-- [ ] T005 [P] Configure backend TypeScript and Vitest settings in `backend/tsconfig.json` and `backend/vitest.config.ts`
-- [ ] T006 [P] Configure frontend TypeScript, Vite, Tailwind, and Vitest settings in `frontend/tsconfig.json`, `frontend/vite.config.ts`, and `frontend/tailwind.config.ts`
-- [ ] T007 [P] Add backend environment example in `backend/.env.example` using variables from `specs/database-and-auth/quickstart.md`
-- [ ] T008 [P] Add root `.gitignore` entries for `node_modules`, build output, coverage, and local env files
+- [x] T001 Create backend project structure in `backend/src/{controllers,services,models,validators,routes,middleware}` and `backend/tests/{unit,integration,contract}`
+- [x] T002 Create frontend project structure in `frontend/src/{components,pages,services,hooks,routes}` and `frontend/tests`
+- [x] T003 Initialize backend TypeScript package with Express, Prisma, Zod, bcrypt-compatible hashing, JWT, Vitest, and dev scripts in `backend/package.json`
+- [x] T004 Initialize frontend React TypeScript Vite package with React Router, React Hook Form, Tailwind CSS, and Vitest in `frontend/package.json`
+- [x] T005 [P] Configure backend TypeScript and Vitest settings in `backend/tsconfig.json` and `backend/vitest.config.ts`
+- [x] T006 [P] Configure frontend TypeScript, Vite, Tailwind, and Vitest settings in `frontend/tsconfig.json`, `frontend/vite.config.ts`, and `frontend/tailwind.config.ts`
+- [x] T007 [P] Add backend environment example in `backend/.env.example` using variables from `specs/database-and-auth/quickstart.md`
+- [x] T008 [P] Add root `.gitignore` entries for `node_modules`, build output, coverage, and local env files
 
 ---
 
@@ -37,17 +37,17 @@
 
 **⚠️ CRITICAL**: No user story work should begin until this phase is complete.
 
-- [ ] T009 Define Prisma datasource, generator, `UserRole`, `User`, `Topic`, `Paper`, `PaperTopic`, `UserTopic`, and `Favorite` in `backend/prisma/schema.prisma`
-- [ ] T010 Create Prisma client wrapper in `backend/src/models/prisma.ts`
-- [ ] T011 Create backend app/server split in `backend/src/app.ts` and `backend/src/server.ts` so tests can import the app without opening a port
-- [ ] T012 Create route aggregator in `backend/src/routes/index.ts`
-- [ ] T013 Create typed service error classes in `backend/src/services/errors.ts`
-- [ ] T014 Create centralized error middleware in `backend/src/middleware/error.middleware.ts`
-- [ ] T015 Create request validation middleware in `backend/src/middleware/validate.middleware.ts`
-- [ ] T016 Create JWT auth middleware skeleton in `backend/src/middleware/auth.middleware.ts`
-- [ ] T017 [P] Create shared API response type helpers in `backend/src/controllers/http.ts`
-- [ ] T018 [P] Create backend integration test helpers for app, auth token creation, and database cleanup in `backend/tests/helpers/test-app.ts`
-- [ ] T019 [P] Create frontend API client foundation in `frontend/src/services/apiClient.ts`
+- [x] T009 Define Prisma datasource, generator, `UserRole`, `User`, `Topic`, `Paper`, `PaperTopic`, `UserTopic`, and `Favorite` in `backend/prisma/schema.prisma`
+- [x] T010 Create Prisma client wrapper in `backend/src/models/prisma.ts`
+- [x] T011 Create backend app/server split in `backend/src/app.ts` and `backend/src/server.ts` so tests can import the app without opening a port
+- [x] T012 Create route aggregator in `backend/src/routes/index.ts`
+- [x] T013 Create typed service error classes in `backend/src/services/errors.ts`
+- [x] T014 Create centralized error middleware in `backend/src/middleware/error.middleware.ts`
+- [x] T015 Create request validation middleware in `backend/src/middleware/validate.middleware.ts`
+- [x] T016 Create JWT auth middleware skeleton in `backend/src/middleware/auth.middleware.ts`
+- [x] T017 [P] Create shared API response type helpers in `backend/src/controllers/http.ts`
+- [x] T018 [P] Create backend integration test helpers for app, auth token creation, and database cleanup in `backend/tests/helpers/test-app.ts`
+- [x] T019 [P] Create frontend API client foundation in `frontend/src/services/apiClient.ts`
 
 **Checkpoint**: Foundation ready. User story implementation can begin.
 
@@ -63,20 +63,20 @@
 
 > Write these tests FIRST and confirm they fail before implementation.
 
-- [ ] T020 [P] [US1] Add auth contract tests for `POST /api/auth/register`, `POST /api/auth/login`, and `GET /api/auth/me` in `backend/tests/contract/auth.contract.test.ts`
-- [ ] T021 [P] [US1] Add auth service unit tests for password strength, hashing, duplicate handling, login success/failure, and safe profile mapping in `backend/tests/unit/auth.service.test.ts`
-- [ ] T022 [P] [US1] Add auth middleware integration tests for missing, invalid, and valid Bearer tokens in `backend/tests/integration/auth.middleware.test.ts`
+- [x] T020 [P] [US1] Add auth contract tests for `POST /api/auth/register`, `POST /api/auth/login`, and `GET /api/auth/me` in `backend/tests/contract/auth.contract.test.ts`
+- [x] T021 [P] [US1] Add auth service unit tests for password strength, hashing, duplicate handling, login success/failure, and safe profile mapping in `backend/tests/unit/auth.service.test.ts`
+- [x] T022 [P] [US1] Add auth middleware integration tests for missing, invalid, and valid Bearer tokens in `backend/tests/integration/auth.middleware.test.ts`
 
 ### Implementation for User Story 1
 
-- [ ] T023 [US1] Implement auth Zod schemas in `backend/src/validators/auth.schema.ts`
-- [ ] T024 [US1] Implement password hashing and JWT auth logic in `backend/src/services/auth.service.ts`
-- [ ] T025 [US1] Complete JWT verification in `backend/src/middleware/auth.middleware.ts`
-- [ ] T026 [US1] Implement auth controller in `backend/src/controllers/auth.controller.ts`
-- [ ] T027 [US1] Implement auth routes in `backend/src/routes/auth.routes.ts` and register them in `backend/src/routes/index.ts`
-- [ ] T028 [P] [US1] Implement frontend auth API service in `frontend/src/services/authApi.ts`
-- [ ] T029 [P] [US1] Implement frontend auth state hook in `frontend/src/hooks/useAuth.ts`
-- [ ] T030 [P] [US1] Implement basic register/login/profile pages in `frontend/src/pages/RegisterPage.tsx`, `frontend/src/pages/LoginPage.tsx`, and `frontend/src/pages/ProfilePage.tsx`
+- [x] T023 [US1] Implement auth Zod schemas in `backend/src/validators/auth.schema.ts`
+- [x] T024 [US1] Implement password hashing and JWT auth logic in `backend/src/services/auth.service.ts`
+- [x] T025 [US1] Complete JWT verification in `backend/src/middleware/auth.middleware.ts`
+- [x] T026 [US1] Implement auth controller in `backend/src/controllers/auth.controller.ts`
+- [x] T027 [US1] Implement auth routes in `backend/src/routes/auth.routes.ts` and register them in `backend/src/routes/index.ts`
+- [x] T028 [P] [US1] Implement frontend auth API service in `frontend/src/services/authApi.ts`
+- [x] T029 [P] [US1] Implement frontend auth state hook in `frontend/src/hooks/useAuth.ts`
+- [x] T030 [P] [US1] Implement basic register/login/profile pages in `frontend/src/pages/RegisterPage.tsx`, `frontend/src/pages/LoginPage.tsx`, and `frontend/src/pages/ProfilePage.tsx`
 
 **Checkpoint**: US1 is independently functional and testable.
 
