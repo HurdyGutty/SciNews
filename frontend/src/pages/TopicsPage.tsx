@@ -5,17 +5,18 @@ import * as topicApi from '../services/topicApi';
 import type { Topic } from '../services/topicApi';
 
 export function TopicsPage() {
-    const { user } = useAuth();
+    const { token, user } = useAuth();
     const [topics, setTopics] = useState<Topic[]>([]);
     const [newTopicName, setNewTopicName] = useState('');
     const [editingTopicId, setEditingTopicId] = useState<string | null>(null);
     const [editingName, setEditingName] = useState('');
     const [subscribedOnly, setSubscribedOnly] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
+    const [isMutating, setIsMutating] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
     const loadTopics = useCallback(async () => {
-        if (!user) {
+        if (!user || !token) {
             setTopics([]);
             return;
         }
@@ -30,7 +31,7 @@ export function TopicsPage() {
         } finally {
             setIsLoading(false);
         }
-    }, [subscribedOnly, user]);
+    }, [subscribedOnly, token, user]);
 
     useEffect(() => {
         void loadTopics();
@@ -43,12 +44,15 @@ export function TopicsPage() {
         }
 
         setError(null);
+        setIsMutating(true);
         try {
             await topicApi.createTopic({ name: newTopicName });
             setNewTopicName('');
             await loadTopics();
         } catch (createError) {
             setError(createError instanceof Error ? createError.message : 'Unable to create topic.');
+        } finally {
+            setIsMutating(false);
         }
     }
 
@@ -58,6 +62,7 @@ export function TopicsPage() {
         }
 
         setError(null);
+        setIsMutating(true);
         try {
             await topicApi.updateTopic(topicId, { name: editingName });
             setEditingTopicId(null);
@@ -65,21 +70,27 @@ export function TopicsPage() {
             await loadTopics();
         } catch (updateError) {
             setError(updateError instanceof Error ? updateError.message : 'Unable to update topic.');
+        } finally {
+            setIsMutating(false);
         }
     }
 
     async function handleDelete(topicId: string) {
         setError(null);
+        setIsMutating(true);
         try {
             await topicApi.deleteTopic(topicId);
             await loadTopics();
         } catch (deleteError) {
             setError(deleteError instanceof Error ? deleteError.message : 'Unable to delete topic.');
+        } finally {
+            setIsMutating(false);
         }
     }
 
     async function handleSubscription(topic: Topic) {
         setError(null);
+        setIsMutating(true);
         try {
             if (topic.isSubscribed) {
                 await topicApi.unsubscribeFromTopic(topic.id);
@@ -89,10 +100,12 @@ export function TopicsPage() {
             await loadTopics();
         } catch (subscriptionError) {
             setError(subscriptionError instanceof Error ? subscriptionError.message : 'Unable to update subscription.');
+        } finally {
+            setIsMutating(false);
         }
     }
 
-    if (!user) {
+    if (!user || !token) {
         return (
             <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6">
                 <h2 className="text-2xl font-semibold">Research topics</h2>
@@ -125,8 +138,8 @@ export function TopicsPage() {
                     onChange={(event) => setNewTopicName(event.target.value)}
                     placeholder="Machine Learning"
                 />
-                <button className="rounded-lg bg-cyan-400 px-4 py-2 font-semibold text-slate-950" type="submit">
-                    Add topic
+                <button className="rounded-lg bg-cyan-400 px-4 py-2 font-semibold text-slate-950 disabled:cursor-not-allowed disabled:opacity-60" type="submit" disabled={isMutating}>
+                    {isMutating ? 'Saving...' : 'Add topic'}
                 </button>
             </form>
 
@@ -143,7 +156,7 @@ export function TopicsPage() {
                                     value={editingName}
                                     onChange={(event) => setEditingName(event.target.value)}
                                 />
-                                <button className="rounded-lg bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-950" onClick={() => void handleUpdate(topic.id)}>
+                                <button className="rounded-lg bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-950 disabled:cursor-not-allowed disabled:opacity-60" onClick={() => void handleUpdate(topic.id)} disabled={isMutating}>
                                     Save
                                 </button>
                             </div>
@@ -160,11 +173,12 @@ export function TopicsPage() {
                         )}
 
                         <div className="mt-4 flex flex-wrap gap-2">
-                            <button className="rounded-lg border border-slate-700 px-3 py-2 text-sm" onClick={() => void handleSubscription(topic)}>
+                            <button className="rounded-lg border border-slate-700 px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-60" onClick={() => void handleSubscription(topic)} disabled={isMutating}>
                                 {topic.isSubscribed ? 'Unsubscribe' : 'Subscribe'}
                             </button>
                             <button
-                                className="rounded-lg border border-slate-700 px-3 py-2 text-sm"
+                                className="rounded-lg border border-slate-700 px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-60"
+                                disabled={isMutating}
                                 onClick={() => {
                                     setEditingTopicId(topic.id);
                                     setEditingName(topic.name);
@@ -172,7 +186,7 @@ export function TopicsPage() {
                             >
                                 Edit
                             </button>
-                            <button className="rounded-lg border border-red-900 px-3 py-2 text-sm text-red-200" onClick={() => void handleDelete(topic.id)}>
+                            <button className="rounded-lg border border-red-900 px-3 py-2 text-sm text-red-200 disabled:cursor-not-allowed disabled:opacity-60" onClick={() => void handleDelete(topic.id)} disabled={isMutating}>
                                 Delete
                             </button>
                         </div>

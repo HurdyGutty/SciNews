@@ -14,7 +14,7 @@ export function api() {
 }
 
 export function createAuthToken(user: AuthenticatedUser): string {
-    return jwt.sign(user, process.env.JWT_SECRET ?? 'test-secret', { expiresIn: '1h' });
+    return jwt.sign({ sub: user.id, role: user.role }, process.env.JWT_SECRET ?? 'test-secret', { expiresIn: '1h' });
 }
 
 export async function cleanupDatabase() {

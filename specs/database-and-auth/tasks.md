@@ -115,15 +115,15 @@
 
 ### Tests for User Story 3 ⚠️
 
-- [ ] T040 [P] [US3] Add arXiv service unit tests for canonical ID normalization, XML parsing, and invalid upstream responses in `backend/tests/unit/arxiv.service.test.ts`
-- [ ] T041 [P] [US3] Add arXiv throttling tests proving requests are serialized with at least `ARXIV_RATE_LIMIT_MS` spacing in `backend/tests/unit/arxiv.throttle.test.ts`
-- [ ] T042 [P] [US3] Add paper ingestion integration tests for upsert/deduplication and topic-paper association in `backend/tests/integration/paper.ingestion.test.ts`
+- [x] T040 [P] [US3] Add arXiv service unit tests for canonical ID normalization, XML parsing, and invalid upstream responses in `backend/tests/unit/arxiv.service.test.ts`
+- [x] T041 [P] [US3] Add arXiv throttling tests proving requests are serialized with at least `ARXIV_RATE_LIMIT_MS` spacing in `backend/tests/unit/arxiv.throttle.test.ts`
+- [x] T042 [P] [US3] Add paper ingestion integration tests for upsert/deduplication and topic-paper association in `backend/tests/integration/paper.ingestion.test.ts`
 
 ### Implementation for User Story 3
 
-- [ ] T043 [US3] Implement arXiv service queue, throttling, ID canonicalization, and metadata parsing in `backend/src/services/arxiv.service.ts`
-- [ ] T044 [US3] Implement paper ingestion and conflict-safe upsert logic in `backend/src/services/paper.service.ts`
-- [ ] T045 [US3] Implement fetch orchestration for tracked topics in `backend/src/services/fetch.service.ts`
+- [x] T043 [US3] Implement arXiv service queue, throttling, ID canonicalization, and metadata parsing in `backend/src/services/arxiv.service.ts`
+- [x] T044 [US3] Implement paper ingestion and conflict-safe upsert logic in `backend/src/services/paper.service.ts`
+- [x] T045 [US3] Implement fetch orchestration for tracked topics in `backend/src/services/fetch.service.ts`
 - [ ] T046 [US3] Add optional internal/admin-safe fetch trigger route in `backend/src/routes/paper.routes.ts` if needed for local smoke testing
 - [ ] T047 [US3] Ensure paper-created events are published through an injectable event boundary in `backend/src/services/sse.service.ts`
 

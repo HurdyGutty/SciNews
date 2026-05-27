@@ -69,10 +69,15 @@ export class ApiClient {
             }
         });
 
-        const payload = (await response.json()) as ApiResponse<T> | T;
+        const responseText = await response.text();
+        const payload = responseText ? JSON.parse(responseText) as ApiResponse<T> | T : undefined;
 
         if (!response.ok) {
             throw new ApiClientError(response.status, payload as ApiFailure);
+        }
+
+        if (response.status === 204 || payload === undefined) {
+            return undefined as T;
         }
 
         if (isApiFailure(payload)) {
