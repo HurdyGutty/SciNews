@@ -90,18 +90,18 @@
 
 ### Tests for User Story 2 ⚠️
 
-- [ ] T031 [P] [US2] Add topic contract tests for `/api/topics` CRUD and subscribe endpoints in `backend/tests/contract/topic.contract.test.ts`
-- [ ] T032 [P] [US2] Add topic service unit tests for name normalization, duplicate prevention, subscription idempotency, and delete behavior in `backend/tests/unit/topic.service.test.ts`
-- [ ] T033 [P] [US2] Add protected topic endpoint integration tests in `backend/tests/integration/topic.auth.test.ts`
+- [x] T031 [P] [US2] Add topic contract tests for `/api/topics` CRUD and subscribe endpoints in `backend/tests/contract/topic.contract.test.ts`
+- [x] T032 [P] [US2] Add topic service unit tests for name normalization, duplicate prevention, subscription idempotency, and delete behavior in `backend/tests/unit/topic.service.test.ts`
+- [x] T033 [P] [US2] Add protected topic endpoint integration tests in `backend/tests/integration/topic.auth.test.ts`
 
 ### Implementation for User Story 2
 
-- [ ] T034 [US2] Implement topic Zod schemas in `backend/src/validators/topic.schema.ts`
-- [ ] T035 [US2] Implement topic business logic in `backend/src/services/topic.service.ts`
-- [ ] T036 [US2] Implement topic controller in `backend/src/controllers/topic.controller.ts`
-- [ ] T037 [US2] Implement topic routes in `backend/src/routes/topic.routes.ts` and register them in `backend/src/routes/index.ts`
-- [ ] T038 [P] [US2] Implement frontend topic API service in `frontend/src/services/topicApi.ts`
-- [ ] T039 [P] [US2] Implement topic management UI in `frontend/src/pages/TopicsPage.tsx`
+- [x] T034 [US2] Implement topic Zod schemas in `backend/src/validators/topic.schema.ts`
+- [x] T035 [US2] Implement topic business logic in `backend/src/services/topic.service.ts`
+- [x] T036 [US2] Implement topic controller in `backend/src/controllers/topic.controller.ts`
+- [x] T037 [US2] Implement topic routes in `backend/src/routes/topic.routes.ts` and register them in `backend/src/routes/index.ts`
+- [x] T038 [P] [US2] Implement frontend topic API service in `frontend/src/services/topicApi.ts`
+- [x] T039 [P] [US2] Implement topic management UI in `frontend/src/pages/TopicsPage.tsx`
 
 **Checkpoint**: US2 works independently after authentication.
 

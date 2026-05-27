@@ -69,3 +69,5 @@ ehthumbs.db
 # Testing
 .vitest/
 .test/
+
+.clinerules
