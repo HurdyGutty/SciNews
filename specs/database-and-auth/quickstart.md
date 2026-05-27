@@ -1,0 +1,134 @@
+# Quickstart: Database & Authentication
+
+**Feature**: `001-database-and-auth`  
+**Spec**: `specs/database-and-auth/spec.md`  
+**Plan**: `specs/database-and-auth/plan.md`
+
+## Purpose
+
+This quickstart describes how to validate the Database & Authentication feature once the backend and frontend projects are implemented according to the spec-kit plan.
+
+## Prerequisites
+
+- Node.js LTS
+- pnpm or npm
+- PostgreSQL
+- Git
+
+## 1. Environment Configuration
+
+Create a backend environment file when the backend project exists:
+
+```env
+DATABASE_URL="postgresql://USER:PASSWORD@localhost:5432/scinews"
+JWT_SECRET="replace-with-local-development-secret"
+BCRYPT_COST="12"
+ARXIV_BASE_URL="https://export.arxiv.org/api/query"
+ARXIV_RATE_LIMIT_MS="3000"
+```
+
+If the implementation chooses HTTP-only session cookies instead of Bearer tokens, add the required session secret and cookie configuration variables during implementation.
+
+## 2. Install Dependencies
+
+Using pnpm:
+
+```bash
+cd backend
+pnpm install
+
+cd ../frontend
+pnpm install
+```
+
+Using npm:
+
+```bash
+cd backend
+npm install
+
+cd ../frontend
+npm install
+```
+
+## 3. Database Setup
+
+```bash
+cd backend
+pnpm prisma migrate dev
+pnpm prisma generate
+```
+
+Or with npm:
+
+```bash
+cd backend
+npx prisma migrate dev
+npx prisma generate
+```
+
+## 4. Run Tests
+
+```bash
+cd backend
+pnpm vitest
+```
+
+Expected coverage:
+
+- Registration input validation
+- Password strength validation
+- Password hashing behavior
+- Login success/failure behavior
+- Auth middleware protection
+- Topic creation and subscription idempotency
+- arXiv request throttling
+- Paper upsert/deduplication by canonical arXiv ID
+- Summary cache-first behavior
+- Favorite/unfavorite idempotency
+- SSE disconnect cleanup with `req.on('close')`
+
+## 5. Start Development Servers
+
+Backend:
+
+```bash
+cd backend
+pnpm dev
+```
+
+Frontend:
+
+```bash
+cd frontend
+pnpm dev
+```
+
+## 6. Manual Smoke Test
+
+1. Register a new user.
+2. Log in and save the returned token/session.
+3. Call the current-user endpoint.
+4. Create a topic.
+5. Subscribe to the topic.
+6. Trigger or run an arXiv fetch cycle.
+7. Confirm papers are stored once by canonical arXiv ID.
+8. Open the paginated paper feed.
+9. Open a paper detail view.
+10. Request a paper summary twice and confirm the second request uses the cached summary.
+11. Favorite and unfavorite the paper.
+12. Open an SSE stream and verify typed events are received.
+13. Close the SSE client and confirm backend cleanup behavior.
+
+## 7. Constitution Validation Checklist
+
+- Controllers contain no business domain logic.
+- Services own business rules and are testable without Express request/response objects.
+- Frontend is a decoupled React SPA.
+- Backend is Express + TypeScript.
+- Database is PostgreSQL through Prisma.
+- arXiv fetching is isolated and throttled to 1 request per 3 seconds.
+- Paper ingestion is duplicate-safe by arXiv ID.
+- Summarization is cache-first.
+- SSE uses `req.on('close')` cleanup.
+- Vitest tests cover core behavior.
