@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 
 import { prisma, type PrismaDatabase } from '../models/prisma.js';
+import { NotFoundError } from './errors.js';
 
 type PaperWithTopics = Prisma.PaperGetPayload<{
     include: { topics: { include: { topic: true } } };
@@ -15,9 +16,14 @@ export type RelatedPaper = {
 
 export type RelatedPaperOptions = {
     limit?: number;
+    candidateLimit?: number;
+    userId?: string;
 };
 
 const STOP_WORDS = new Set(['for', 'and', 'the', 'with', 'from', 'into', 'over', 'under', 'using', 'models']);
+const DEFAULT_RELATED_LIMIT = 5;
+const DEFAULT_CANDIDATE_LIMIT = 500;
+const MAX_CANDIDATE_LIMIT = 1000;
 
 export class RecommendationService {
     constructor(private readonly db: PrismaDatabase = prisma) { }
@@ -29,19 +35,34 @@ export class RecommendationService {
         });
 
         if (!source) {
-            return [];
+            throw new NotFoundError('Paper not found.');
         }
+
+        const candidateLimit = Math.min(options.candidateLimit ?? DEFAULT_CANDIDATE_LIMIT, MAX_CANDIDATE_LIMIT);
+        const subscribedTopicIds = options.userId ? await this.findSubscribedTopicIds(options.userId) : [];
 
         const candidates = await this.db.paper.findMany({
             include: { topics: { include: { topic: true } } },
-            orderBy: { publishDate: 'desc' }
+            orderBy: { publishDate: 'desc' },
+            take: candidateLimit
         });
 
         return candidates
             .filter((candidate) => candidate.id !== source.id)
+            .filter((candidate) => subscribedTopicIds.length === 0 || hasAnyTopic(candidate, subscribedTopicIds))
             .map((candidate) => this.scoreCandidate(source, candidate))
+            .filter((candidate) => candidate.score > 0)
             .sort((left, right) => right.score - left.score || left.title.localeCompare(right.title))
-            .slice(0, options.limit ?? 5);
+            .slice(0, options.limit ?? DEFAULT_RELATED_LIMIT);
+    }
+
+    private async findSubscribedTopicIds(userId: string): Promise<string[]> {
+        const subscriptions = await this.db.userTopic.findMany({
+            where: { userId },
+            select: { topicId: true }
+        });
+
+        return subscriptions.map((subscription) => subscription.topicId);
     }
 
     private scoreCandidate(source: PaperWithTopics, candidate: PaperWithTopics): RelatedPaper {
@@ -60,6 +81,13 @@ export class RecommendationService {
         if (sharedCategories.length > 0) {
             score += sharedCategories.length * 3;
             reasons.add('shared_category');
+        }
+
+        const sourceAuthors = new Set(readStringArray(source.authors).map(normalizeAuthor));
+        const sharedAuthors = readStringArray(candidate.authors).filter((author) => sourceAuthors.has(normalizeAuthor(author)));
+        if (sharedAuthors.length > 0) {
+            score += sharedAuthors.length * 5;
+            reasons.add('shared_author');
         }
 
         const titleOverlap = countTokenOverlap(source.title, candidate.title);
@@ -93,6 +121,19 @@ function tokenize(value: string): string[] {
         .toLowerCase()
         .split(/[^a-z0-9]+/)
         .filter((token) => token.length > 2 && !STOP_WORDS.has(token));
+}
+
+function normalizeAuthor(author: string): string {
+    return author.trim().toLowerCase();
+}
+
+function readStringArray(value: Prisma.JsonValue): string[] {
+    return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+}
+
+function hasAnyTopic(paper: PaperWithTopics, topicIds: string[]): boolean {
+    const allowedTopicIds = new Set(topicIds);
+    return paper.topics.some(({ topic }) => allowedTopicIds.has(topic.id));
 }
 
 export const recommendationService = new RecommendationService();

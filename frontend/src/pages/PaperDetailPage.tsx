@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
+import { InsightsPanel } from '../components/InsightsPanel';
 import { useSse, type SseEventEnvelope } from '../hooks/useSse';
 import { favoritePaper, unfavoritePaper } from '../services/favoriteApi';
 import * as paperApi from '../services/paperApi';
@@ -14,6 +15,7 @@ export function PaperDetailPage() {
     const [isMutating, setIsMutating] = useState(false);
     const [summaryStatus, setSummaryStatus] = useState<string | null>(null);
     const [liveStatus, setLiveStatus] = useState<string | null>(null);
+    const [insightRefreshKey, setInsightRefreshKey] = useState(0);
     const [error, setError] = useState<string | null>(null);
 
     const loadPaper = useCallback(async () => {
@@ -39,17 +41,21 @@ export function PaperDetailPage() {
     }, [loadPaper]);
 
     useEffect(() => {
-        if (lastEvent?.type !== 'paper.summarized') {
+        if (!lastEvent) {
             return;
         }
 
-        const summarizedEvent = lastEvent as SseEventEnvelope<'paper.summarized'>;
-        if (summarizedEvent.data.paperId !== paperId) {
-            return;
+        if (lastEvent.type === 'paper.summarized') {
+            const summarizedEvent = lastEvent as SseEventEnvelope<'paper.summarized'>;
+            if (summarizedEvent.data.paperId === paperId) {
+                setLiveStatus('Summary updated live. Refreshing paper details...');
+                void loadPaper();
+            }
         }
 
-        setLiveStatus('Summary updated live. Refreshing paper details...');
-        void loadPaper();
+        if (lastEvent.type === 'paper.created' || lastEvent.type === 'paper.summarized' || lastEvent.type === 'fetch.completed') {
+            setInsightRefreshKey((current) => current + 1);
+        }
     }, [lastEvent, loadPaper, paperId]);
 
     async function handleFavoriteToggle() {
@@ -169,6 +175,8 @@ export function PaperDetailPage() {
                 <h3 className="text-lg font-semibold">Summary</h3>
                 <p className="mt-3 text-sm leading-6 text-slate-300">{paper.summary ?? 'No summary cached yet.'}</p>
             </section>
+
+            <InsightsPanel paperId={paper.id} refreshKey={insightRefreshKey} />
 
             <div className="mt-6 flex flex-wrap gap-3 text-sm">
                 <a className="rounded-lg border border-slate-700 px-3 py-2 text-cyan-200 hover:border-cyan-400" href={paper.sourceLink} target="_blank" rel="noreferrer">

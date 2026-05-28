@@ -204,7 +204,7 @@
 - [x] T075 [US6] Implement duplicate/similarity candidate detection in `backend/src/services/similarity.service.ts`
 - [x] T076 [US6] Implement topic trend and must-read scoring logic in `backend/src/services/analytics.service.ts`
 - [x] T077 [US6] Add optional insight endpoints in `backend/src/controllers/insight.controller.ts` and `backend/src/routes/insight.routes.ts`
-- [ ] T078 [P] [US6] Add optional frontend insight displays in `frontend/src/components/InsightsPanel.tsx`
+- [x] T078 [P] [US6] Add optional frontend insight displays in `frontend/src/components/InsightsPanel.tsx`
 
 **Checkpoint**: US6 is available as a later/bonus slice and does not block MVP completion.
 
@@ -217,8 +217,8 @@
 - [x] T079 [P] Add frontend route wiring and protected-route behavior in `frontend/src/routes/AppRoutes.tsx`
 - [x] T080 [P] Add explicit frontend error boundaries/fallbacks in `frontend/src/components/ErrorBoundary.tsx`
 - [ ] T081 Run Prisma migration and generate client according to `specs/database-and-auth/quickstart.md`
-- [ ] T082 Run backend Vitest suite and fix failures without weakening tests
-- [ ] T083 Run frontend Vitest/build checks and fix failures
+- [x] T082 Run backend Vitest suite and fix failures without weakening tests
+- [x] T083 Run frontend Vitest/build checks and fix failures
 - [ ] T084 Validate manual smoke test steps from `specs/database-and-auth/quickstart.md`
 - [ ] T085 Re-check constitution compliance for MVC/service separation, arXiv throttling, summary caching, SSE cleanup, and TypeScript-first implementation
 - [ ] T086 Update implementation notes or README files if setup commands differ from `quickstart.md`

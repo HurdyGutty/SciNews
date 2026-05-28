@@ -1,3 +1,5 @@
+import { prisma, type PrismaDatabase } from '../models/prisma.js';
+
 export type SimilarityCandidate = {
     leftPaperId: string;
     rightPaperId: string;
@@ -12,10 +14,58 @@ export type SimilarityPaperInput = {
     categories?: string[];
 };
 
+type StoredSimilarityPaper = SimilarityPaperInput & {
+    topics?: Array<{ topicId: string }>;
+};
+
 const STOP_WORDS = new Set(['for', 'and', 'the', 'with', 'from', 'into', 'over', 'under', 'using']);
+const DEFAULT_DUPLICATE_SCAN_LIMIT = 500;
+const MAX_DUPLICATE_SCAN_LIMIT = 1000;
 
 export class SimilarityService {
-    findDuplicateCandidates(papers: SimilarityPaperInput[], threshold = 0.6): SimilarityCandidate[] {
+    constructor(private readonly db: PrismaDatabase = prisma) { }
+
+    async findStoredDuplicateCandidates(threshold = 0.6, scanLimit = DEFAULT_DUPLICATE_SCAN_LIMIT, userId?: string): Promise<SimilarityCandidate[]> {
+        const take = Math.min(scanLimit, MAX_DUPLICATE_SCAN_LIMIT);
+        const subscribedTopicIds = userId ? await this.findSubscribedTopicIds(userId) : [];
+        const papers = await this.db.paper.findMany({
+            ...(subscribedTopicIds.length === 0
+                ? {}
+                : {
+                    where: {
+                        topics: {
+                            some: {
+                                topicId: { in: subscribedTopicIds }
+                            }
+                        }
+                    }
+                }),
+            select: {
+                id: true,
+                title: true,
+                abstract: true,
+                categories: true,
+                topics: {
+                    select: { topicId: true }
+                }
+            },
+            orderBy: { publishDate: 'desc' },
+            take
+        });
+
+        return this.findDuplicateCandidates(papers, threshold);
+    }
+
+    private async findSubscribedTopicIds(userId: string): Promise<string[]> {
+        const subscriptions = await this.db.userTopic.findMany({
+            where: { userId },
+            select: { topicId: true }
+        });
+
+        return subscriptions.map((subscription) => subscription.topicId);
+    }
+
+    findDuplicateCandidates(papers: StoredSimilarityPaper[], threshold = 0.6): SimilarityCandidate[] {
         const candidates: SimilarityCandidate[] = [];
 
         for (let leftIndex = 0; leftIndex < papers.length; leftIndex += 1) {

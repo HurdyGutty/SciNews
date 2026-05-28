@@ -16,11 +16,15 @@ type MockPaper = {
 };
 
 const papers: MockPaper[] = [];
+const subscriptions: Array<{ userId: string; topicId: string }> = [];
 
 function createMockDb() {
     return {
         paper: {
             findMany: vi.fn(async () => papers)
+        },
+        userTopic: {
+            findMany: vi.fn(async ({ where }: { where: { userId: string } }) => subscriptions.filter((subscription) => subscription.userId === where.userId))
         }
     };
 }
@@ -28,6 +32,7 @@ function createMockDb() {
 describe('AnalyticsService', () => {
     beforeEach(() => {
         papers.length = 0;
+        subscriptions.length = 0;
         papers.push(
             {
                 id: 'paper-1',
@@ -80,12 +85,31 @@ describe('AnalyticsService', () => {
     });
 
     it('scores must-read papers using recency, favorites, and summary availability', async () => {
-        const service = new AnalyticsService(createMockDb() as never, new Date('2026-05-28T00:00:00.000Z'));
+        const service = new AnalyticsService(createMockDb() as never, () => new Date('2026-05-28T00:00:00.000Z'));
 
         const mustRead = await service.getMustReadPapers({ limit: 2 });
 
         expect(mustRead).toHaveLength(2);
         expect(mustRead[0]).toMatchObject({ paperId: 'paper-1', title: 'AI Agents for Science' });
         expect(mustRead[0].score).toBeGreaterThan(mustRead[1].score);
+    });
+
+    it('scopes analytics queries to authenticated user subscriptions when present', async () => {
+        subscriptions.push({ userId: 'user-1', topicId: 'topic-ai' });
+        const db = createMockDb();
+        const service = new AnalyticsService(db as never, () => new Date('2026-05-28T00:00:00.000Z'));
+
+        await service.getTopicTrends({ userId: 'user-1' });
+        await service.getMustReadPapers({ userId: 'user-1' });
+
+        expect(db.paper.findMany).toHaveBeenCalledWith(expect.objectContaining({
+            where: {
+                topics: {
+                    some: {
+                        topicId: { in: ['topic-ai'] }
+                    }
+                }
+            }
+        }));
     });
 });
