@@ -4,6 +4,7 @@ export type ServiceErrorCode =
     | 'FORBIDDEN'
     | 'NOT_FOUND'
     | 'CONFLICT'
+    | 'UPSTREAM_ERROR'
     | 'VALIDATION_ERROR'
     | 'INTERNAL_ERROR';
 
@@ -13,6 +14,7 @@ const statusByCode: Record<ServiceErrorCode, number> = {
     FORBIDDEN: 403,
     NOT_FOUND: 404,
     CONFLICT: 409,
+    UPSTREAM_ERROR: 502,
     VALIDATION_ERROR: 422,
     INTERNAL_ERROR: 500
 };

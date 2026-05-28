@@ -125,7 +125,7 @@
 - [x] T044 [US3] Implement paper ingestion and conflict-safe upsert logic in `backend/src/services/paper.service.ts`
 - [x] T045 [US3] Implement fetch orchestration for tracked topics in `backend/src/services/fetch.service.ts`
 - [ ] T046 [US3] Add optional internal/admin-safe fetch trigger route in `backend/src/routes/paper.routes.ts` if needed for local smoke testing
-- [ ] T047 [US3] Ensure paper-created events are published through an injectable event boundary in `backend/src/services/sse.service.ts`
+- [x] T047 [US3] Ensure paper-created events are published through an injectable event boundary in `backend/src/services/sse.service.ts`
 
 **Checkpoint**: US3 stores arXiv paper metadata safely without duplicates.
 
@@ -139,21 +139,21 @@
 
 ### Tests for User Story 4 ⚠️
 
-- [ ] T048 [P] [US4] Add paper contract tests for `GET /api/papers`, `GET /api/papers/:paperId`, and `POST /api/papers/:paperId/summary` in `backend/tests/contract/paper.contract.test.ts`
+- [x] T048 [P] [US4] Add paper contract tests for `GET /api/papers`, `GET /api/papers/:paperId`, and `POST /api/papers/:paperId/summary` in `backend/tests/contract/paper.contract.test.ts`
 - [ ] T049 [P] [US4] Add paper service unit tests for pagination, filters, detail lookup, and summary cache-first behavior in `backend/tests/unit/paper.service.test.ts`
 - [ ] T050 [P] [US4] Add summarization provider mock tests in `backend/tests/unit/summarization.service.test.ts`
-- [ ] T051 [P] [US4] Add favorite contract tests for favorite, unfavorite, and list favorites in `backend/tests/contract/favorite.contract.test.ts`
+- [x] T051 [P] [US4] Add favorite contract tests for favorite, unfavorite, and list favorites in `backend/tests/contract/favorite.contract.test.ts`
 - [ ] T052 [P] [US4] Add favorite service unit tests for idempotency and per-user isolation in `backend/tests/unit/favorite.service.test.ts`
 
 ### Implementation for User Story 4
 
-- [ ] T053 [US4] Implement paper query Zod schemas in `backend/src/validators/paper.schema.ts`
-- [ ] T054 [US4] Extend `backend/src/services/paper.service.ts` with paginated list, search/filter, detail, and cache-first summary operations
-- [ ] T055 [US4] Implement summarization provider boundary in `backend/src/services/summarization.service.ts`
-- [ ] T056 [US4] Implement paper controller in `backend/src/controllers/paper.controller.ts`
-- [ ] T057 [US4] Implement paper routes in `backend/src/routes/paper.routes.ts` and register them in `backend/src/routes/index.ts`
-- [ ] T058 [US4] Implement favorite business logic in `backend/src/services/favorite.service.ts`
-- [ ] T059 [US4] Implement favorite controller and routes in `backend/src/controllers/favorite.controller.ts` and `backend/src/routes/favorite.routes.ts`
+- [x] T053 [US4] Implement paper query Zod schemas in `backend/src/validators/paper.schema.ts`
+- [x] T054 [US4] Extend `backend/src/services/paper.service.ts` with paginated list, search/filter, detail, and cache-first summary operations
+- [x] T055 [US4] Implement summarization provider boundary in `backend/src/services/summarization.service.ts`
+- [x] T056 [US4] Implement paper controller in `backend/src/controllers/paper.controller.ts`
+- [x] T057 [US4] Implement paper routes in `backend/src/routes/paper.routes.ts` and register them in `backend/src/routes/index.ts`
+- [x] T058 [US4] Implement favorite business logic in `backend/src/services/favorite.service.ts`
+- [x] T059 [US4] Implement favorite controller and routes in `backend/src/controllers/favorite.controller.ts` and `backend/src/routes/favorite.routes.ts`
 - [ ] T060 [P] [US4] Implement frontend paper API service in `frontend/src/services/paperApi.ts`
 - [ ] T061 [P] [US4] Implement frontend favorite API service in `frontend/src/services/favoriteApi.ts`
 - [ ] T062 [P] [US4] Implement paper feed, detail, and favorites pages in `frontend/src/pages/PapersPage.tsx`, `frontend/src/pages/PaperDetailPage.tsx`, and `frontend/src/pages/FavoritesPage.tsx`
@@ -170,16 +170,16 @@
 
 ### Tests for User Story 5 ⚠️
 
-- [ ] T063 [P] [US5] Add SSE contract tests for `GET /api/sse` auth, headers, and event format in `backend/tests/contract/sse.contract.test.ts`
-- [ ] T064 [P] [US5] Add SSE service unit tests for connection registration, event broadcast, and cleanup in `backend/tests/unit/sse.service.test.ts`
+- [x] T063 [P] [US5] Add SSE contract tests for `GET /api/sse` auth, headers, and event format in `backend/tests/contract/sse.contract.test.ts`
+- [x] T064 [P] [US5] Add SSE service unit tests for connection registration, event broadcast, and cleanup in `backend/tests/unit/sse.service.test.ts`
 - [ ] T065 [P] [US5] Add SSE integration test proving `req.on('close')` removes listeners/timers/resources in `backend/tests/integration/sse.cleanup.test.ts`
 
 ### Implementation for User Story 5
 
-- [ ] T066 [US5] Complete SSE connection manager and typed event broadcaster in `backend/src/services/sse.service.ts`
-- [ ] T067 [US5] Implement SSE controller with `req.on('close')` cleanup in `backend/src/controllers/sse.controller.ts`
-- [ ] T068 [US5] Implement SSE route in `backend/src/routes/sse.routes.ts` and register it in `backend/src/routes/index.ts`
-- [ ] T069 [US5] Wire `paper.created`, `paper.summarized`, `fetch.completed`, and `fetch.failed` emissions from paper/fetch/summary services
+- [x] T066 [US5] Complete SSE connection manager and typed event broadcaster in `backend/src/services/sse.service.ts`
+- [x] T067 [US5] Implement SSE controller with `req.on('close')` cleanup in `backend/src/controllers/sse.controller.ts`
+- [x] T068 [US5] Implement SSE route in `backend/src/routes/sse.routes.ts` and register it in `backend/src/routes/index.ts`
+- [x] T069 [US5] Wire `paper.created`, `paper.summarized`, `fetch.completed`, and `fetch.failed` emissions from paper/fetch/summary services
 - [ ] T070 [P] [US5] Implement frontend SSE client hook in `frontend/src/hooks/useSse.ts`
 - [ ] T071 [P] [US5] Display real-time update state in the relevant frontend feed/detail components
 
@@ -195,15 +195,15 @@
 
 ### Tests for User Story 6 ⚠️
 
-- [ ] T072 [P] [US6] Add recommendation service tests for related-paper candidates in `backend/tests/unit/recommendation.service.test.ts`
-- [ ] T073 [P] [US6] Add analytics service tests for topic trends and must-read scoring in `backend/tests/unit/analytics.service.test.ts`
+- [x] T072 [P] [US6] Add recommendation service tests for related-paper candidates in `backend/tests/unit/recommendation.service.test.ts`
+- [x] T073 [P] [US6] Add analytics service tests for topic trends and must-read scoring in `backend/tests/unit/analytics.service.test.ts`
 
 ### Implementation for User Story 6
 
-- [ ] T074 [US6] Implement related-paper recommendation logic in `backend/src/services/recommendation.service.ts`
-- [ ] T075 [US6] Implement duplicate/similarity candidate detection in `backend/src/services/similarity.service.ts`
-- [ ] T076 [US6] Implement topic trend and must-read scoring logic in `backend/src/services/analytics.service.ts`
-- [ ] T077 [US6] Add optional insight endpoints in `backend/src/controllers/insight.controller.ts` and `backend/src/routes/insight.routes.ts`
+- [x] T074 [US6] Implement related-paper recommendation logic in `backend/src/services/recommendation.service.ts`
+- [x] T075 [US6] Implement duplicate/similarity candidate detection in `backend/src/services/similarity.service.ts`
+- [x] T076 [US6] Implement topic trend and must-read scoring logic in `backend/src/services/analytics.service.ts`
+- [x] T077 [US6] Add optional insight endpoints in `backend/src/controllers/insight.controller.ts` and `backend/src/routes/insight.routes.ts`
 - [ ] T078 [P] [US6] Add optional frontend insight displays in `frontend/src/components/InsightsPanel.tsx`
 
 **Checkpoint**: US6 is available as a later/bonus slice and does not block MVP completion.

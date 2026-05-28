@@ -1,7 +1,11 @@
 import type { Prisma } from '@prisma/client';
 
 import { prisma, type PrismaDatabase } from '../models/prisma.js';
+import type { PaperListQuery } from '../validators/paper.schema.js';
 import { canonicalizeArxivId, type ArxivPaperMetadata } from './arxiv.service.js';
+import { NotFoundError, ServiceError } from './errors.js';
+import { summarizationService, type SummarizationProvider } from './summarization.service.js';
+import { sseService, type SseService } from './sse.service.js';
 
 export type PaperIngestionInput = ArxivPaperMetadata & {
     topicId: string;
@@ -13,8 +17,81 @@ export type PaperIngestionResult = {
     created: boolean;
 };
 
+type PaperWithRelations = Prisma.PaperGetPayload<{
+    include: {
+        topics: { include: { topic: true } };
+        favoritedBy: true;
+    };
+}>;
+
+export type PaperDto = {
+    id: string;
+    title: string;
+    abstract?: string;
+    authors: string[];
+    categories: string[];
+    publishDate: string;
+    sourceLink: string;
+    pdfLink: string | null;
+    summary: string | null;
+    isFavorited: boolean;
+    topics: Array<{ id: string; name: string }>;
+    createdAt?: string;
+    updatedAt?: string;
+};
+
+export type PaginatedPapers = {
+    items: PaperDto[];
+    page: number;
+    pageSize: number;
+    totalItems: number;
+    totalPages: number;
+};
+
+export type PaperSummaryResult = {
+    paperId: string;
+    summary: string;
+    cached: boolean;
+};
+
+function toStringArray(value: unknown): string[] {
+    return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+}
+
+function buildPaperWhere(query: PaperListQuery): Prisma.PaperWhereInput {
+    const where: Prisma.PaperWhereInput = {};
+
+    if (query.keyword) {
+        where.OR = [
+            { title: { contains: query.keyword, mode: 'insensitive' } },
+            { abstract: { contains: query.keyword, mode: 'insensitive' } }
+        ];
+    }
+
+    if (query.topicId) {
+        where.topics = { some: { topicId: query.topicId } };
+    }
+
+    if (query.category) {
+        where.categories = { has: query.category };
+    }
+
+    if (query.publishedFrom || query.publishedTo) {
+        where.publishDate = {
+            ...(query.publishedFrom ? { gte: query.publishedFrom } : {}),
+            ...(query.publishedTo ? { lte: query.publishedTo } : {})
+        };
+    }
+
+    return where;
+}
+
 export class PaperService {
-    constructor(private readonly db: PrismaDatabase = prisma) { }
+    constructor(
+        private readonly db: PrismaDatabase = prisma,
+        private readonly summarizer: SummarizationProvider = summarizationService,
+        private readonly events: SseService = sseService
+    ) { }
 
     async ingestPaper(input: PaperIngestionInput): Promise<PaperIngestionResult> {
         const paperId = canonicalizeArxivId(input.id);
@@ -56,7 +133,126 @@ export class PaperService {
             }
         });
 
+        if (created) {
+            this.events.broadcast('paper.created', { paperId, title: input.title, topicIds: [input.topicId] });
+        }
+
         return { paperId, created };
+    }
+
+    async listPapers(userId: string, query: PaperListQuery): Promise<PaginatedPapers> {
+        const page = query.page;
+        const pageSize = query.pageSize;
+        const where = buildPaperWhere(query);
+        const include = {
+            topics: { include: { topic: true } },
+            favoritedBy: { where: { userId } }
+        } satisfies Prisma.PaperInclude;
+
+        const [papers, totalItems] = await Promise.all([
+            this.db.paper.findMany({
+                where,
+                include,
+                orderBy: { publishDate: 'desc' },
+                skip: (page - 1) * pageSize,
+                take: pageSize
+            }),
+            this.db.paper.count({ where })
+        ]);
+
+        const items = papers
+            .filter((paper) => this.matchesAuthorFilter(paper, query.author))
+            .map((paper) => this.toPaperDto(paper, { includeTimestamps: false }));
+
+        return {
+            items,
+            page,
+            pageSize,
+            totalItems,
+            totalPages: Math.ceil(totalItems / pageSize)
+        };
+    }
+
+    async getPaperDetail(userId: string, paperId: string): Promise<PaperDto> {
+        const paper = await this.findPaperWithRelations(userId, paperId);
+        return this.toPaperDto(paper, { includeTimestamps: true, includeAbstract: true });
+    }
+
+    async summarizePaper(paperId: string): Promise<PaperSummaryResult> {
+        const paper = await this.db.paper.findUnique({ where: { id: paperId } });
+
+        if (!paper) {
+            throw new NotFoundError('Paper not found.');
+        }
+
+        if (paper.summary) {
+            return { paperId: paper.id, summary: paper.summary, cached: true };
+        }
+
+        try {
+            const result = await this.summarizer.summarize({ paperId: paper.id, abstract: paper.abstract });
+            const updated = await this.db.paper.update({ where: { id: paper.id }, data: { summary: result.summary } });
+
+            this.events.broadcast('paper.summarized', { paperId: updated.id, summaryAvailable: true });
+
+            return { paperId: updated.id, summary: updated.summary ?? result.summary, cached: false };
+        } catch (error) {
+            if (error instanceof ServiceError) {
+                throw error;
+            }
+
+            throw new ServiceError('UPSTREAM_ERROR', 'Unable to generate paper summary.');
+        }
+    }
+
+    private async findPaperWithRelations(userId: string, paperId: string): Promise<PaperWithRelations> {
+        const paper = await this.db.paper.findUnique({
+            where: { id: paperId },
+            include: {
+                topics: { include: { topic: true } },
+                favoritedBy: { where: { userId } }
+            }
+        });
+
+        if (!paper) {
+            throw new NotFoundError('Paper not found.');
+        }
+
+        return paper;
+    }
+
+    private matchesAuthorFilter(paper: PaperWithRelations, author?: string): boolean {
+        if (!author) {
+            return true;
+        }
+
+        const normalizedAuthor = author.toLowerCase();
+        return toStringArray(paper.authors).some((item) => item.toLowerCase().includes(normalizedAuthor));
+    }
+
+    private toPaperDto(
+        paper: PaperWithRelations,
+        options: { includeTimestamps?: boolean; includeAbstract?: boolean } = {}
+    ): PaperDto {
+        return {
+            id: paper.id,
+            title: paper.title,
+            ...(options.includeAbstract ? { abstract: paper.abstract } : {}),
+            authors: toStringArray(paper.authors),
+            categories: paper.categories,
+            publishDate: paper.publishDate.toISOString(),
+            sourceLink: paper.sourceLink,
+            pdfLink: paper.pdfLink,
+            summary: paper.summary,
+            isFavorited: paper.favoritedBy.length > 0,
+            topics: paper.topics.map(({ topic }) => ({ id: topic.id, name: topic.name })),
+            ...(options.includeTimestamps
+                ? {
+                    createdAt: paper.createdAt.toISOString(),
+                    updatedAt: paper.updatedAt.toISOString()
+                }
+                : {})
+        };
     }
 }
 

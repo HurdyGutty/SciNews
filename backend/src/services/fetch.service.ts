@@ -1,6 +1,7 @@
 import { prisma, type PrismaDatabase } from '../models/prisma.js';
 import { arxivService, type ArxivService } from './arxiv.service.js';
 import { paperService, type PaperService } from './paper.service.js';
+import { sseService, type SseService } from './sse.service.js';
 
 export type FetchTopicResult = {
     topicId: string;
@@ -13,7 +14,8 @@ export class FetchService {
     constructor(
         private readonly db: PrismaDatabase = prisma,
         private readonly arxiv: ArxivService = arxivService,
-        private readonly papers: PaperService = paperService
+        private readonly papers: PaperService = paperService,
+        private readonly events: SseService = sseService
     ) { }
 
     async fetchForTrackedTopics(maxResults?: number): Promise<FetchTopicResult[]> {
@@ -35,22 +37,36 @@ export class FetchService {
     }
 
     async fetchForTopic(topicId: string, query: string, maxResults?: number): Promise<FetchTopicResult> {
-        const fetchedPapers = await this.arxiv.search({ query, topicId, maxResults });
-        let createdCount = 0;
+        try {
+            const fetchedPapers = await this.arxiv.search({ query, topicId, maxResults });
+            let createdCount = 0;
 
-        for (const paper of fetchedPapers) {
-            const result = await this.papers.ingestPaper({ ...paper, topicId, query });
-            if (result.created) {
-                createdCount += 1;
+            for (const paper of fetchedPapers) {
+                const result = await this.papers.ingestPaper({ ...paper, topicId, query });
+                if (result.created) {
+                    createdCount += 1;
+                }
             }
-        }
 
-        return {
-            topicId,
-            fetchedCount: fetchedPapers.length,
-            createdCount,
-            deduplicatedCount: fetchedPapers.length - createdCount
-        };
+            const result = {
+                topicId,
+                fetchedCount: fetchedPapers.length,
+                createdCount,
+                deduplicatedCount: fetchedPapers.length - createdCount
+            };
+
+            this.events.broadcast('fetch.completed', result);
+
+            return result;
+        } catch (error) {
+            this.events.broadcast('fetch.failed', {
+                topicId,
+                code: 'UPSTREAM_ERROR',
+                message: error instanceof Error ? error.message : 'Unable to fetch papers from arXiv.'
+            });
+
+            throw error;
+        }
     }
 }
 

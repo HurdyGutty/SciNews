@@ -1,6 +1,10 @@
 import { Router } from 'express';
 
 import { authRouter } from './auth.routes.js';
+import { favoriteRouter } from './favorite.routes.js';
+import { insightRouter } from './insight.routes.js';
+import { paperRouter } from './paper.routes.js';
+import { sseRouter } from './sse.routes.js';
 import { topicRouter } from './topic.routes.js';
 
 export const apiRouter = Router();
@@ -11,3 +15,7 @@ apiRouter.get('/health', (_req, res) => {
 
 apiRouter.use('/auth', authRouter);
 apiRouter.use('/topics', topicRouter);
+apiRouter.use('/papers', paperRouter);
+apiRouter.use('/favorites', favoriteRouter);
+apiRouter.use('/sse', sseRouter);
+apiRouter.use('/insights', insightRouter);
