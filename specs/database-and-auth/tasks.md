@@ -140,10 +140,10 @@
 ### Tests for User Story 4 ⚠️
 
 - [x] T048 [P] [US4] Add paper contract tests for `GET /api/papers`, `GET /api/papers/:paperId`, and `POST /api/papers/:paperId/summary` in `backend/tests/contract/paper.contract.test.ts`
-- [ ] T049 [P] [US4] Add paper service unit tests for pagination, filters, detail lookup, and summary cache-first behavior in `backend/tests/unit/paper.service.test.ts`
-- [ ] T050 [P] [US4] Add summarization provider mock tests in `backend/tests/unit/summarization.service.test.ts`
+- [x] T049 [P] [US4] Add paper service unit tests for pagination, filters, detail lookup, and summary cache-first behavior in `backend/tests/unit/paper.service.test.ts`
+- [x] T050 [P] [US4] Add summarization provider mock tests in `backend/tests/unit/summarization.service.test.ts`
 - [x] T051 [P] [US4] Add favorite contract tests for favorite, unfavorite, and list favorites in `backend/tests/contract/favorite.contract.test.ts`
-- [ ] T052 [P] [US4] Add favorite service unit tests for idempotency and per-user isolation in `backend/tests/unit/favorite.service.test.ts`
+- [x] T052 [P] [US4] Add favorite service unit tests for idempotency and per-user isolation in `backend/tests/unit/favorite.service.test.ts`
 
 ### Implementation for User Story 4
 
@@ -214,8 +214,8 @@
 
 **Purpose**: Hardening, documentation, and final validation across all desired stories.
 
-- [ ] T079 [P] Add frontend route wiring and protected-route behavior in `frontend/src/routes/AppRoutes.tsx`
-- [ ] T080 [P] Add explicit frontend error boundaries/fallbacks in `frontend/src/components/ErrorBoundary.tsx`
+- [x] T079 [P] Add frontend route wiring and protected-route behavior in `frontend/src/routes/AppRoutes.tsx`
+- [x] T080 [P] Add explicit frontend error boundaries/fallbacks in `frontend/src/components/ErrorBoundary.tsx`
 - [ ] T081 Run Prisma migration and generate client according to `specs/database-and-auth/quickstart.md`
 - [ ] T082 Run backend Vitest suite and fix failures without weakening tests
 - [ ] T083 Run frontend Vitest/build checks and fix failures
