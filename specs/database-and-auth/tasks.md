@@ -216,7 +216,7 @@
 
 - [x] T079 [P] Add frontend route wiring and protected-route behavior in `frontend/src/routes/AppRoutes.tsx`
 - [x] T080 [P] Add explicit frontend error boundaries/fallbacks in `frontend/src/components/ErrorBoundary.tsx`
-- [ ] T081 Run Prisma migration and generate client according to `specs/database-and-auth/quickstart.md`
+- [x] T081 Run Prisma migration and generate client according to `specs/database-and-auth/quickstart.md`
 - [x] T082 Run backend Vitest suite and fix failures without weakening tests
 - [x] T083 Run frontend Vitest/build checks and fix failures
 - [ ] T084 Validate manual smoke test steps from `specs/database-and-auth/quickstart.md`

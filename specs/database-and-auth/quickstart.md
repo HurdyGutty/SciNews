@@ -57,6 +57,7 @@ npm install
 cd backend
 pnpm prisma migrate dev
 pnpm prisma generate
+pnpm prisma db seed
 ```
 
 Or with npm:
@@ -65,7 +66,17 @@ Or with npm:
 cd backend
 npx prisma migrate dev
 npx prisma generate
+npm run prisma:seed
 ```
+
+The seed command runs `backend/prisma/seed.ts` and creates deterministic local smoke-test data:
+
+- demo user: `demo@scinews.local` / `Password123!`
+- topics for machine learning, natural language processing, and computer vision
+- sample papers linked to those topics
+- one demo favorite
+
+The seed script uses upserts, so it can be rerun without creating duplicate rows.
 
 ## 4. Run Tests
 
