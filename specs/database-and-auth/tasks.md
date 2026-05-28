@@ -154,9 +154,9 @@
 - [x] T057 [US4] Implement paper routes in `backend/src/routes/paper.routes.ts` and register them in `backend/src/routes/index.ts`
 - [x] T058 [US4] Implement favorite business logic in `backend/src/services/favorite.service.ts`
 - [x] T059 [US4] Implement favorite controller and routes in `backend/src/controllers/favorite.controller.ts` and `backend/src/routes/favorite.routes.ts`
-- [ ] T060 [P] [US4] Implement frontend paper API service in `frontend/src/services/paperApi.ts`
-- [ ] T061 [P] [US4] Implement frontend favorite API service in `frontend/src/services/favoriteApi.ts`
-- [ ] T062 [P] [US4] Implement paper feed, detail, and favorites pages in `frontend/src/pages/PapersPage.tsx`, `frontend/src/pages/PaperDetailPage.tsx`, and `frontend/src/pages/FavoritesPage.tsx`
+- [x] T060 [P] [US4] Implement frontend paper API service in `frontend/src/services/paperApi.ts`
+- [x] T061 [P] [US4] Implement frontend favorite API service in `frontend/src/services/favoriteApi.ts`
+- [x] T062 [P] [US4] Implement paper feed, detail, and favorites pages in `frontend/src/pages/PapersPage.tsx`, `frontend/src/pages/PaperDetailPage.tsx`, and `frontend/src/pages/FavoritesPage.tsx`
 
 **Checkpoint**: US4 delivers the main paper browsing, summary, and favorite value independently.
 
@@ -172,7 +172,7 @@
 
 - [x] T063 [P] [US5] Add SSE contract tests for `GET /api/sse` auth, headers, and event format in `backend/tests/contract/sse.contract.test.ts`
 - [x] T064 [P] [US5] Add SSE service unit tests for connection registration, event broadcast, and cleanup in `backend/tests/unit/sse.service.test.ts`
-- [ ] T065 [P] [US5] Add SSE integration test proving `req.on('close')` removes listeners/timers/resources in `backend/tests/integration/sse.cleanup.test.ts`
+- [x] T065 [P] [US5] Add SSE integration test proving `req.on('close')` removes listeners/timers/resources in `backend/tests/integration/sse.cleanup.test.ts`
 
 ### Implementation for User Story 5
 
@@ -180,8 +180,8 @@
 - [x] T067 [US5] Implement SSE controller with `req.on('close')` cleanup in `backend/src/controllers/sse.controller.ts`
 - [x] T068 [US5] Implement SSE route in `backend/src/routes/sse.routes.ts` and register it in `backend/src/routes/index.ts`
 - [x] T069 [US5] Wire `paper.created`, `paper.summarized`, `fetch.completed`, and `fetch.failed` emissions from paper/fetch/summary services
-- [ ] T070 [P] [US5] Implement frontend SSE client hook in `frontend/src/hooks/useSse.ts`
-- [ ] T071 [P] [US5] Display real-time update state in the relevant frontend feed/detail components
+- [x] T070 [P] [US5] Implement frontend SSE client hook in `frontend/src/hooks/useSse.ts`
+- [x] T071 [P] [US5] Display real-time update state in the relevant frontend feed/detail components
 
 **Checkpoint**: US5 satisfies the constitution's SSE lifecycle requirement.
 

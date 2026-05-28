@@ -1,7 +1,10 @@
 import { Link, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 
 import { useAuth } from '../hooks/useAuth';
+import { FavoritesPage } from '../pages/FavoritesPage';
 import { LoginPage } from '../pages/LoginPage';
+import { PaperDetailPage } from '../pages/PaperDetailPage';
+import { PapersPage } from '../pages/PapersPage';
 import { ProfilePage } from '../pages/ProfilePage';
 import { RegisterPage } from '../pages/RegisterPage';
 import { TopicsPage } from '../pages/TopicsPage';
@@ -22,6 +25,12 @@ function AppLayout() {
                     <nav className="flex flex-wrap items-center gap-3 text-sm">
                         <Link className="rounded-lg border border-slate-700 px-3 py-2 hover:border-cyan-400" to="/topics">
                             Topics
+                        </Link>
+                        <Link className="rounded-lg border border-slate-700 px-3 py-2 hover:border-cyan-400" to="/papers">
+                            Papers
+                        </Link>
+                        <Link className="rounded-lg border border-slate-700 px-3 py-2 hover:border-cyan-400" to="/favorites">
+                            Favorites
                         </Link>
                         <Link className="rounded-lg border border-slate-700 px-3 py-2 hover:border-cyan-400" to="/profile">
                             Profile
@@ -109,6 +118,9 @@ export function AppRoutes() {
                 <Route element={<ProtectedRoute />}>
                     <Route element={<ProfilePage />} path="profile" />
                     <Route element={<TopicsPage />} path="topics" />
+                    <Route element={<PapersPage />} path="papers" />
+                    <Route element={<PaperDetailPage />} path="papers/:paperId" />
+                    <Route element={<FavoritesPage />} path="favorites" />
                 </Route>
                 <Route element={<Navigate replace to="/" />} path="*" />
             </Route>

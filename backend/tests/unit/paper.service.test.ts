@@ -73,7 +73,7 @@ describe('PaperService', () => {
             author: 'Alice'
         });
 
-        expect(result).toMatchObject({ page: 1, pageSize: 10, totalItems: 2, totalPages: 1 });
+        expect(result).toMatchObject({ page: 1, pageSize: 10, totalItems: 1, totalPages: 1 });
         expect(result.items).toHaveLength(1);
         expect(result.items[0]).toMatchObject({
             id: '2401.12345',
@@ -81,7 +81,7 @@ describe('PaperService', () => {
             isFavorited: true,
             topics: [{ id: 'topic-1', name: 'AI' }]
         });
-        expect(mock.db.paper.findMany).toHaveBeenCalledWith(expect.objectContaining({ skip: 0, take: 10 }));
+        expect(mock.db.paper.findMany).toHaveBeenCalledWith(expect.objectContaining({ orderBy: { publishDate: 'desc' } }));
     });
 
     it('returns paper details and rejects missing papers', async () => {

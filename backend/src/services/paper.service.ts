@@ -149,19 +149,15 @@ export class PaperService {
             favoritedBy: { where: { userId } }
         } satisfies Prisma.PaperInclude;
 
-        const [papers, totalItems] = await Promise.all([
-            this.db.paper.findMany({
-                where,
-                include,
-                orderBy: { publishDate: 'desc' },
-                skip: (page - 1) * pageSize,
-                take: pageSize
-            }),
-            this.db.paper.count({ where })
-        ]);
-
-        const items = papers
-            .filter((paper) => this.matchesAuthorFilter(paper, query.author))
+        const papers = await this.db.paper.findMany({
+            where,
+            include,
+            orderBy: { publishDate: 'desc' }
+        });
+        const filteredPapers = papers.filter((paper) => this.matchesAuthorFilter(paper, query.author));
+        const totalItems = filteredPapers.length;
+        const items = filteredPapers
+            .slice((page - 1) * pageSize, page * pageSize)
             .map((paper) => this.toPaperDto(paper, { includeTimestamps: false }));
 
         return {
