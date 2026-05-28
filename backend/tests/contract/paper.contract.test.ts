@@ -36,6 +36,9 @@ type MockPaper = {
 const now = new Date('2026-05-27T00:00:00.000Z');
 const users: MockUser[] = [];
 const papers: MockPaper[] = [];
+const fetchForTrackedTopics = vi.fn(async () => [
+    { topicId: 'topic-1', fetchedCount: 2, createdCount: 1, deduplicatedCount: 1 }
+]);
 const summarize = vi.fn(async ({ abstract }: { paperId: string; abstract: string }) => ({
     summary: `Generated summary: ${abstract.slice(0, 24)}`
 }));
@@ -84,6 +87,10 @@ vi.mock('../../src/services/summarization.service.js', () => ({
     summarizationService: { summarize }
 }));
 
+vi.mock('../../src/services/fetch.service.js', () => ({
+    fetchService: { fetchForTrackedTopics }
+}));
+
 const { createApp } = await import('../../src/app.js');
 
 function api() {
@@ -92,6 +99,11 @@ function api() {
 
 function authHeader() {
     const token = jwt.sign({ sub: 'user-1', role: 'USER' }, process.env.JWT_SECRET!, { expiresIn: '15m' });
+    return `Bearer ${token}`;
+}
+
+function adminAuthHeader() {
+    const token = jwt.sign({ sub: 'admin-1', role: 'ADMIN' }, process.env.JWT_SECRET!, { expiresIn: '15m' });
     return `Bearer ${token}`;
 }
 
@@ -111,6 +123,16 @@ describe('paper API contract', () => {
             createdAt: now,
             updatedAt: now
         });
+        users.push({
+            id: 'admin-1',
+            username: 'admin',
+            email: 'admin@example.com',
+            passwordHash: 'hash',
+            role: 'ADMIN',
+            createdAt: now,
+            updatedAt: now
+        });
+        fetchForTrackedTopics.mockClear();
 
         papers.push(
             {
@@ -202,5 +224,22 @@ describe('paper API contract', () => {
 
         expect(detail.status).toBe(404);
         expect(summary.status).toBe(404);
+    });
+
+    it('allows admins to trigger a tracked-topic fetch for local smoke testing', async () => {
+        const response = await api().post('/api/papers/fetch?maxResults=2').set('Authorization', adminAuthHeader());
+
+        expect(response.status).toBe(202);
+        expect(response.body.results).toEqual([
+            { topicId: 'topic-1', fetchedCount: 2, createdCount: 1, deduplicatedCount: 1 }
+        ]);
+        expect(fetchForTrackedTopics).toHaveBeenCalledWith(2);
+    });
+
+    it('rejects non-admin fetch trigger requests', async () => {
+        const response = await api().post('/api/papers/fetch').set('Authorization', authHeader());
+
+        expect(response.status).toBe(403);
+        expect(fetchForTrackedTopics).not.toHaveBeenCalled();
     });
 });

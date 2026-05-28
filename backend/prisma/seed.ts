@@ -12,6 +12,12 @@ const demoUser = {
     password: 'Password123!'
 };
 
+const adminUser = {
+    username: 'admin',
+    email: 'admin@scinews.local',
+    password: 'AdminPassword123!'
+};
+
 const seedTopics = [
     { name: 'Machine Learning', normalizedName: 'machine-learning' },
     { name: 'Natural Language Processing', normalizedName: 'natural-language-processing' },
@@ -70,6 +76,18 @@ async function main(): Promise<void> {
         where: { email: demoUser.email },
         update: { username: demoUser.username, passwordHash },
         create: { username: demoUser.username, email: demoUser.email, passwordHash }
+    });
+
+    const adminPasswordHash = await bcrypt.hash(adminUser.password, Number(process.env.BCRYPT_COST ?? 12));
+    await prisma.user.upsert({
+        where: { email: adminUser.email },
+        update: { username: adminUser.username, passwordHash: adminPasswordHash, role: 'ADMIN' },
+        create: {
+            username: adminUser.username,
+            email: adminUser.email,
+            passwordHash: adminPasswordHash,
+            role: 'ADMIN'
+        }
     });
 
     const topics = await Promise.all(
@@ -135,7 +153,7 @@ async function main(): Promise<void> {
         create: { userId: user.id, paperId: seedPapers[0].id }
     });
 
-    console.log('Seed completed: demo user, topics, papers, subscriptions, and favorite are present.');
+    console.log('Seed completed: demo/admin users, topics, papers, subscriptions, and favorite are present.');
 }
 
 main()

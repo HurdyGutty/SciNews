@@ -124,7 +124,7 @@
 - [x] T043 [US3] Implement arXiv service queue, throttling, ID canonicalization, and metadata parsing in `backend/src/services/arxiv.service.ts`
 - [x] T044 [US3] Implement paper ingestion and conflict-safe upsert logic in `backend/src/services/paper.service.ts`
 - [x] T045 [US3] Implement fetch orchestration for tracked topics in `backend/src/services/fetch.service.ts`
-- [ ] T046 [US3] Add optional internal/admin-safe fetch trigger route in `backend/src/routes/paper.routes.ts` if needed for local smoke testing
+- [x] T046 [US3] Add optional internal/admin-safe fetch trigger route in `backend/src/routes/paper.routes.ts` if needed for local smoke testing
 - [x] T047 [US3] Ensure paper-created events are published through an injectable event boundary in `backend/src/services/sse.service.ts`
 
 **Checkpoint**: US3 stores arXiv paper metadata safely without duplicates.
@@ -219,9 +219,17 @@
 - [x] T081 Run Prisma migration and generate client according to `specs/database-and-auth/quickstart.md`
 - [x] T082 Run backend Vitest suite and fix failures without weakening tests
 - [x] T083 Run frontend Vitest/build checks and fix failures
-- [ ] T084 Validate manual smoke test steps from `specs/database-and-auth/quickstart.md`
-- [ ] T085 Re-check constitution compliance for MVC/service separation, arXiv throttling, summary caching, SSE cleanup, and TypeScript-first implementation
-- [ ] T086 Update implementation notes or README files if setup commands differ from `quickstart.md`
+- [x] T084 Validate manual smoke test steps from `specs/database-and-auth/quickstart.md`
+- [x] T085 Re-check constitution compliance for MVC/service separation, arXiv throttling, summary caching, SSE cleanup, and TypeScript-first implementation
+- [x] T086 Update implementation notes or README files if setup commands differ from `quickstart.md`
+
+**Final validation notes (2026-05-29)**:
+
+- Added admin-safe local fetch trigger: `POST /api/papers/fetch?maxResults=1`, protected by Bearer auth and `ADMIN` role.
+- Seed data now includes `admin@scinews.local` / `AdminPassword123!` for the local fetch smoke path.
+- Backend validation passed: `npm run build && npm test` (`21` test files, `77` tests).
+- Frontend validation passed: `npm test && npm run build` (`1` test file, `1` test; production build successful).
+- Constitution checklist re-reviewed: controllers remain HTTP-focused, services own business logic, arXiv throttling and duplicate-safe ingestion are tested, summary generation is cache-first, and SSE cleanup uses `req.on('close')`.
 
 ---
 

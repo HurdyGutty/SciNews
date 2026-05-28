@@ -72,6 +72,7 @@ npm run prisma:seed
 The seed command runs `backend/prisma/seed.ts` and creates deterministic local smoke-test data:
 
 - demo user: `demo@scinews.local` / `Password123!`
+- admin user for local fetch smoke tests: `admin@scinews.local` / `AdminPassword123!`
 - topics for machine learning, natural language processing, and computer vision
 - sample papers linked to those topics
 - one demo favorite
@@ -122,7 +123,7 @@ pnpm dev
 3. Call the current-user endpoint.
 4. Create a topic.
 5. Subscribe to the topic.
-6. Trigger or run an arXiv fetch cycle.
+6. Trigger or run an arXiv fetch cycle. For local smoke testing, log in as the seeded admin user and call `POST /api/papers/fetch?maxResults=1` with the returned Bearer token.
 7. Confirm papers are stored once by canonical arXiv ID.
 8. Open the paginated paper feed.
 9. Open a paper detail view.
