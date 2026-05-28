@@ -176,11 +176,13 @@ describe('insight API contract', () => {
         const invalidLimit = await api().get('/api/insights/papers/must-read?limit=0').set('Authorization', authHeader());
         const invalidSince = await api().get('/api/insights/topics/trends?since=not-a-date').set('Authorization', authHeader());
 
-        expect(invalidThreshold.status).toBe(422);
+        expect(invalidThreshold.status).toBe(400);
         expect(invalidThreshold.body.error.code).toBe('VALIDATION_ERROR');
-        expect(invalidLimit.status).toBe(422);
+
+        expect(invalidLimit.status).toBe(400);
         expect(invalidLimit.body.error.code).toBe('VALIDATION_ERROR');
-        expect(invalidSince.status).toBe(422);
+
+        expect(invalidSince.status).toBe(400);
         expect(invalidSince.body.error.code).toBe('VALIDATION_ERROR');
     });
 });

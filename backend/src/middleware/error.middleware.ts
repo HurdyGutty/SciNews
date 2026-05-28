@@ -17,7 +17,7 @@ export const errorMiddleware: ErrorRequestHandler = (error, _req, res, _next) =>
     }
 
     if (error instanceof ZodError) {
-        res.status(422).json({
+        res.status(400).json({
             success: false,
             error: {
                 code: 'VALIDATION_ERROR',

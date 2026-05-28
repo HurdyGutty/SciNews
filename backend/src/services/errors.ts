@@ -15,7 +15,7 @@ const statusByCode: Record<ServiceErrorCode, number> = {
     NOT_FOUND: 404,
     CONFLICT: 409,
     UPSTREAM_ERROR: 502,
-    VALIDATION_ERROR: 422,
+    VALIDATION_ERROR: 400,
     INTERNAL_ERROR: 500
 };
 
