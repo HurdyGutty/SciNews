@@ -179,4 +179,19 @@ describe('topic API contract', () => {
         expect(response.status).toBe(409);
         expect(response.body.error.code).toBe('CONFLICT');
     });
+
+    it('treats subscribedOnly=false as an unfiltered topic list', async () => {
+        await api().post('/api/topics').set('Authorization', authHeader()).send({ name: 'Machine Learning' });
+        await api().post('/api/topics').set('Authorization', authHeader()).send({ name: 'AI Agents' });
+        await api().post('/api/topics/topic-1/subscribe').set('Authorization', authHeader());
+
+        const unfiltered = await api().get('/api/topics?subscribedOnly=false').set('Authorization', authHeader());
+        const trackedOnly = await api().get('/api/topics?subscribedOnly=true').set('Authorization', authHeader());
+
+        expect(unfiltered.status).toBe(200);
+        expect(unfiltered.body.topics).toHaveLength(2);
+        expect(trackedOnly.status).toBe(200);
+        expect(trackedOnly.body.topics).toHaveLength(1);
+        expect(trackedOnly.body.topics[0]).toMatchObject({ id: 'topic-1', isSubscribed: true });
+    });
 });

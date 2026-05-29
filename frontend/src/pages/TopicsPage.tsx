@@ -4,6 +4,10 @@ import { useAuth } from '../hooks/useAuth';
 import * as topicApi from '../services/topicApi';
 import type { Topic } from '../services/topicApi';
 
+type TopicOperation = 'creating' | `updating:${string}` | `deleting:${string}` | `subscribing:${string}`;
+
+const topicNameRequiredError = 'Topic name is required.';
+
 export function TopicsPage() {
     const { token, user } = useAuth();
     const [topics, setTopics] = useState<Topic[]>([]);
@@ -12,8 +16,23 @@ export function TopicsPage() {
     const [editingName, setEditingName] = useState('');
     const [subscribedOnly, setSubscribedOnly] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
-    const [isMutating, setIsMutating] = useState(false);
+    const [activeOperations, setActiveOperations] = useState<TopicOperation[]>([]);
     const [error, setError] = useState<string | null>(null);
+    const [pendingDeleteTopicId, setPendingDeleteTopicId] = useState<string | null>(null);
+
+    const isOperationActive = useCallback((operation: TopicOperation) => activeOperations.includes(operation), [activeOperations]);
+
+    const startOperation = useCallback((operation: TopicOperation) => {
+        setActiveOperations((current) => current.includes(operation) ? current : [...current, operation]);
+    }, []);
+
+    const finishOperation = useCallback((operation: TopicOperation) => {
+        setActiveOperations((current) => current.filter((item) => item !== operation));
+    }, []);
+
+    const clearTopicNameError = useCallback(() => {
+        setError((current) => current === topicNameRequiredError ? null : current);
+    }, []);
 
     const loadTopics = useCallback(async () => {
         if (!user || !token) {
@@ -40,11 +59,13 @@ export function TopicsPage() {
     async function handleCreate(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         if (!newTopicName.trim()) {
+            setError(topicNameRequiredError);
             return;
         }
 
         setError(null);
-        setIsMutating(true);
+        setPendingDeleteTopicId(null);
+        startOperation('creating');
         try {
             await topicApi.createTopic({ name: newTopicName });
             setNewTopicName('');
@@ -52,17 +73,20 @@ export function TopicsPage() {
         } catch (createError) {
             setError(createError instanceof Error ? createError.message : 'Unable to create topic.');
         } finally {
-            setIsMutating(false);
+            finishOperation('creating');
         }
     }
 
     async function handleUpdate(topicId: string) {
         if (!editingName.trim()) {
+            setError(topicNameRequiredError);
             return;
         }
 
+        const operation: TopicOperation = `updating:${topicId}`;
         setError(null);
-        setIsMutating(true);
+        setPendingDeleteTopicId(null);
+        startOperation(operation);
         try {
             await topicApi.updateTopic(topicId, { name: editingName });
             setEditingTopicId(null);
@@ -71,26 +95,36 @@ export function TopicsPage() {
         } catch (updateError) {
             setError(updateError instanceof Error ? updateError.message : 'Unable to update topic.');
         } finally {
-            setIsMutating(false);
+            finishOperation(operation);
         }
     }
 
     async function handleDelete(topicId: string) {
+        if (pendingDeleteTopicId !== topicId) {
+            setPendingDeleteTopicId(topicId);
+            clearTopicNameError();
+            return;
+        }
+
+        const operation: TopicOperation = `deleting:${topicId}`;
         setError(null);
-        setIsMutating(true);
+        startOperation(operation);
         try {
             await topicApi.deleteTopic(topicId);
+            setPendingDeleteTopicId(null);
             await loadTopics();
         } catch (deleteError) {
             setError(deleteError instanceof Error ? deleteError.message : 'Unable to delete topic.');
         } finally {
-            setIsMutating(false);
+            finishOperation(operation);
         }
     }
 
     async function handleSubscription(topic: Topic) {
+        const operation: TopicOperation = `subscribing:${topic.id}`;
         setError(null);
-        setIsMutating(true);
+        setPendingDeleteTopicId(null);
+        startOperation(operation);
         try {
             if (topic.isSubscribed) {
                 await topicApi.unsubscribeFromTopic(topic.id);
@@ -101,8 +135,14 @@ export function TopicsPage() {
         } catch (subscriptionError) {
             setError(subscriptionError instanceof Error ? subscriptionError.message : 'Unable to update subscription.');
         } finally {
-            setIsMutating(false);
+            finishOperation(operation);
         }
+    }
+
+    function handleCancelEdit() {
+        setEditingTopicId(null);
+        setEditingName('');
+        clearTopicNameError();
     }
 
     if (!user || !token) {
@@ -133,31 +173,52 @@ export function TopicsPage() {
 
             <form className="mt-6 flex flex-col gap-3 sm:flex-row" onSubmit={handleCreate}>
                 <input
+                    aria-label="New topic name"
+                    aria-invalid={error === 'Topic name is required.' && !newTopicName.trim()}
                     className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-slate-100"
                     value={newTopicName}
-                    onChange={(event) => setNewTopicName(event.target.value)}
+                    onChange={(event) => {
+                        setNewTopicName(event.target.value);
+                        clearTopicNameError();
+                    }}
                     placeholder="Machine Learning"
+                    disabled={isOperationActive('creating')}
                 />
-                <button className="rounded-lg bg-cyan-400 px-4 py-2 font-semibold text-slate-950 disabled:cursor-not-allowed disabled:opacity-60" type="submit" disabled={isMutating}>
-                    {isMutating ? 'Saving...' : 'Add topic'}
+                <button className="rounded-lg bg-cyan-400 px-4 py-2 font-semibold text-slate-950 disabled:cursor-not-allowed disabled:opacity-60" type="submit" disabled={isOperationActive('creating')}>
+                    {isOperationActive('creating') ? 'Adding topic...' : 'Add topic'}
                 </button>
             </form>
 
-            {error ? <p className="mt-4 rounded-lg bg-red-950/70 p-3 text-sm text-red-200">{error}</p> : null}
+            {error ? <p className="mt-4 rounded-lg bg-red-950/70 p-3 text-sm text-red-200" role="alert">{error}</p> : null}
             {isLoading ? <p className="mt-4 text-sm text-slate-400">Loading topics...</p> : null}
 
             <div className="mt-6 grid gap-3 md:grid-cols-2">
-                {topics.map((topic) => (
-                    <article key={topic.id} className="rounded-xl border border-slate-800 bg-slate-950/70 p-4">
+                {topics.map((topic) => {
+                    const updateOperation: TopicOperation = `updating:${topic.id}`;
+                    const deleteOperation: TopicOperation = `deleting:${topic.id}`;
+                    const subscriptionOperation: TopicOperation = `subscribing:${topic.id}`;
+                    const isUpdatingTopic = isOperationActive(updateOperation);
+                    const isDeletingTopic = isOperationActive(deleteOperation);
+                    const isUpdatingSubscription = isOperationActive(subscriptionOperation);
+
+                    return <article key={topic.id} className="rounded-xl border border-slate-800 bg-slate-950/70 p-4">
                         {editingTopicId === topic.id ? (
-                            <div className="flex gap-2">
+                            <div className="flex flex-col gap-2 sm:flex-row">
                                 <input
+                                    aria-label={`Edit topic name for ${topic.name}`}
                                     className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm"
                                     value={editingName}
-                                    onChange={(event) => setEditingName(event.target.value)}
+                                    onChange={(event) => {
+                                        setEditingName(event.target.value);
+                                        clearTopicNameError();
+                                    }}
+                                    disabled={isUpdatingTopic}
                                 />
-                                <button className="rounded-lg bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-950 disabled:cursor-not-allowed disabled:opacity-60" onClick={() => void handleUpdate(topic.id)} disabled={isMutating}>
-                                    Save
+                                <button className="rounded-lg bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-950 disabled:cursor-not-allowed disabled:opacity-60" onClick={() => void handleUpdate(topic.id)} disabled={isUpdatingTopic}>
+                                    {isUpdatingTopic ? 'Saving...' : 'Save'}
+                                </button>
+                                <button className="rounded-lg border border-slate-700 px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-60" onClick={handleCancelEdit} disabled={isUpdatingTopic}>
+                                    Cancel
                                 </button>
                             </div>
                         ) : (
@@ -173,28 +234,53 @@ export function TopicsPage() {
                         )}
 
                         <div className="mt-4 flex flex-wrap gap-2">
-                            <button className="rounded-lg border border-slate-700 px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-60" onClick={() => void handleSubscription(topic)} disabled={isMutating}>
-                                {topic.isSubscribed ? 'Unsubscribe' : 'Subscribe'}
+                            <button className="rounded-lg border border-slate-700 px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-60" onClick={() => void handleSubscription(topic)} disabled={isUpdatingSubscription}>
+                                {isUpdatingSubscription ? (topic.isSubscribed ? 'Unsubscribing...' : 'Subscribing...') : (topic.isSubscribed ? 'Unsubscribe' : 'Subscribe')}
                             </button>
                             <button
                                 className="rounded-lg border border-slate-700 px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-60"
-                                disabled={isMutating}
+                                disabled={isUpdatingTopic}
                                 onClick={() => {
+                                    setPendingDeleteTopicId(null);
                                     setEditingTopicId(topic.id);
                                     setEditingName(topic.name);
+                                    clearTopicNameError();
                                 }}
                             >
                                 Edit
                             </button>
-                            <button className="rounded-lg border border-red-900 px-3 py-2 text-sm text-red-200 disabled:cursor-not-allowed disabled:opacity-60" onClick={() => void handleDelete(topic.id)} disabled={isMutating}>
-                                Delete
-                            </button>
+                            {pendingDeleteTopicId === topic.id ? (
+                                <>
+                                    <p className="basis-full rounded-lg border border-amber-700/60 bg-amber-950/40 px-3 py-2 text-sm text-amber-100">
+                                        This removes the topic from tracking lists. Fetched papers stay available.
+                                    </p>
+                                    <button className="rounded-lg bg-red-500 px-3 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60" onClick={() => void handleDelete(topic.id)} disabled={isDeletingTopic}>
+                                        {isDeletingTopic ? 'Deleting...' : 'Confirm delete'}
+                                    </button>
+                                    <button className="rounded-lg border border-slate-700 px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-60" onClick={() => {
+                                        setPendingDeleteTopicId(null);
+                                        clearTopicNameError();
+                                    }} disabled={isDeletingTopic}>
+                                        Cancel
+                                    </button>
+                                </>
+                            ) : (
+                                <button className="rounded-lg border border-red-900 px-3 py-2 text-sm text-red-200 disabled:cursor-not-allowed disabled:opacity-60" onClick={() => void handleDelete(topic.id)} disabled={isDeletingTopic}>
+                                    Delete
+                                </button>
+                            )}
                         </div>
-                    </article>
-                ))}
+                    </article>;
+                })}
             </div>
 
-            {!isLoading && topics.length === 0 ? <p className="mt-6 text-sm text-slate-400">No topics found.</p> : null}
+            {!isLoading && topics.length === 0 ? (
+                <p className="mt-6 text-sm text-slate-400">
+                    {subscribedOnly
+                        ? 'You are not tracking any topics yet. Switch off tracked-only or subscribe to a topic.'
+                        : 'No topics yet. Add your first research topic to start tracking papers.'}
+                </p>
+            ) : null}
         </section>
     );
 }

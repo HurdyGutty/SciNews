@@ -1,10 +1,12 @@
 import type { RequestHandler } from 'express';
 
 import { topicService } from '../services/topic.service.js';
+import type { TopicListQueryInput } from '../validators/topic.schema.js';
 
 export const listTopics: RequestHandler = async (req, res, next) => {
     try {
-        const topics = await topicService.listTopics(req.user!.id, Boolean(req.query.subscribedOnly));
+        const { subscribedOnly } = req.query as unknown as TopicListQueryInput;
+        const topics = await topicService.listTopics(req.user!.id, subscribedOnly);
         res.status(200).json({ topics });
     } catch (error) {
         next(error);

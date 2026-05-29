@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Prisma } from '@prisma/client';
 
 import { ConflictError, NotFoundError } from '../../src/services/errors.js';
 import { normalizeTopicName, TopicService } from '../../src/services/topic.service.js';
@@ -111,6 +112,19 @@ describe('TopicService', () => {
         await expect(service.createTopic('user-1', { name: ' ai ' })).rejects.toBeInstanceOf(ConflictError);
     });
 
+    it('maps create unique constraint races to duplicate topic conflicts', async () => {
+        mock.db.topic.create.mockRejectedValueOnce(createUniqueConstraintError());
+
+        await expect(service.createTopic('user-1', { name: 'AI' })).rejects.toBeInstanceOf(ConflictError);
+    });
+
+    it('maps update unique constraint races to duplicate topic conflicts', async () => {
+        const topic = await service.createTopic('user-1', { name: 'AI' });
+        mock.db.topic.update.mockRejectedValueOnce(createUniqueConstraintError());
+
+        await expect(service.updateTopic('user-1', topic.id, { name: 'AI Agents' })).rejects.toBeInstanceOf(ConflictError);
+    });
+
     it('subscribes idempotently without duplicate records', async () => {
         const topic = await service.createTopic('user-1', { name: 'AI Agents' });
 
@@ -141,3 +155,10 @@ describe('TopicService', () => {
         await expect(service.deleteTopic(topic.id)).rejects.toBeInstanceOf(NotFoundError);
     });
 });
+
+function createUniqueConstraintError() {
+    return new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+        code: 'P2002',
+        clientVersion: '5.22.0'
+    });
+}
