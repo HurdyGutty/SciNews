@@ -1,4 +1,4 @@
-import type { Topic } from '@prisma/client';
+import { Prisma, type Topic } from '@prisma/client';
 
 import { prisma, type PrismaDatabase } from '../models/prisma.js';
 import { topicBodySchema, type TopicBodyInput } from '../validators/topic.schema.js';
@@ -50,12 +50,21 @@ export class TopicService {
             throw new ConflictError('Topic already exists.');
         }
 
-        const topic = await this.db.topic.create({
-            data: {
-                name: parsed.data.name,
-                normalizedName
+        let topic: Topic;
+        try {
+            topic = await this.db.topic.create({
+                data: {
+                    name: parsed.data.name,
+                    normalizedName
+                }
+            });
+        } catch (error) {
+            if (isUniqueConstraintError(error)) {
+                throw new ConflictError('Topic already exists.');
             }
-        });
+
+            throw error;
+        }
 
         return { ...topic, isSubscribed: await this.isSubscribed(userId, topic.id) };
     }
@@ -77,13 +86,22 @@ export class TopicService {
             throw new ConflictError('Topic already exists.');
         }
 
-        const topic = await this.db.topic.update({
-            where: { id: topicId },
-            data: {
-                name: parsed.data.name,
-                normalizedName
+        let topic: Topic;
+        try {
+            topic = await this.db.topic.update({
+                where: { id: topicId },
+                data: {
+                    name: parsed.data.name,
+                    normalizedName
+                }
+            });
+        } catch (error) {
+            if (isUniqueConstraintError(error)) {
+                throw new ConflictError('Topic already exists.');
             }
-        });
+
+            throw error;
+        }
 
         return { ...topic, isSubscribed: await this.isSubscribed(userId, topic.id) };
     }
@@ -140,6 +158,10 @@ export class TopicService {
 
 export function normalizeTopicName(name: string): string {
     return name.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+function isUniqueConstraintError(error: unknown): boolean {
+    return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
 }
 
 export const topicService = new TopicService();
