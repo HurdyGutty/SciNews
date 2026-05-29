@@ -12,7 +12,7 @@
 
 ### User Story 1 - Register, log in, and access a protected account (Priority: P1)
 
-A visitor creates an account with a username, email, and strong password, then logs in and accesses their authenticated profile so they can use personalized topic tracking and favorite-paper features.
+A visitor creates an account with a username, email, and strong password, receives an authenticated session, and can later log in with email to access their authenticated profile so they can use personalized topic tracking and favorite-paper features.
 
 **Why this priority**: Authentication is the required foundation for all user-specific capabilities, including tracked topics, favorites, notifications, and personalized feeds.
 
@@ -20,8 +20,8 @@ A visitor creates an account with a username, email, and strong password, then l
 
 **Acceptance Scenarios**:
 
-1. **Given** an unregistered visitor with a unique username and email, **When** they submit valid registration details with a strong password, **Then** the system creates exactly one user account and returns a successful response without returning password data.
-2. **Given** an existing user, **When** they log in with a valid email or username and password, **Then** the system returns an authenticated session or token and safe user profile fields.
+1. **Given** an unregistered visitor with a unique username and email, **When** they submit valid registration details with a strong password, **Then** the system creates exactly one user account and returns an authenticated session or token with safe user profile fields without returning password data.
+2. **Given** an existing user, **When** they log in with a valid email and password, **Then** the system returns an authenticated session or token and safe user profile fields.
 3. **Given** an unauthenticated request, **When** the visitor attempts to access the current-user profile, **Then** the system rejects the request as unauthorized.
 4. **Given** a registration request with a duplicate username or email, **When** the visitor submits the form, **Then** the system rejects it with a client-friendly conflict response.
 
@@ -136,7 +136,7 @@ An authenticated user receives related-paper recommendations, duplicate or near-
 - **FR-003**: System MUST enforce password strength of at least 8 characters with at least 1 uppercase letter, 1 lowercase letter, 1 digit, and 1 special character.
 - **FR-004**: System MUST reject duplicate usernames and duplicate emails.
 - **FR-005**: System MUST store only securely hashed passwords and MUST NOT return password hashes in API responses.
-- **FR-006**: System MUST allow registered users to log in with email or username and password.
+- **FR-006**: System MUST allow registered users to log in with email and password.
 - **FR-007**: System MUST provide a way for authenticated clients to retrieve the current user's safe profile.
 - **FR-008**: System MUST protect topic, paper, favorite, and SSE endpoints from unauthenticated access unless explicitly documented otherwise.
 - **FR-009**: Users MUST be able to create, view, update, and delete research topics.

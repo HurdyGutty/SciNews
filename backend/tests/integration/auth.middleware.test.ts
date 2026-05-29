@@ -46,6 +46,41 @@ describe('requireAuth middleware', () => {
         expect(response.body.error.code).toBe('UNAUTHORIZED');
     });
 
+    it('rejects blank bearer tokens', async () => {
+        const response = await request(createProtectedApp()).get('/protected').set('Authorization', 'Bearer    ');
+
+        expect(response.status).toBe(401);
+        expect(response.body.error.code).toBe('UNAUTHORIZED');
+    });
+
+    it('rejects expired bearer tokens', async () => {
+        const token = jwt.sign({ sub: 'user-1', role: 'USER' }, 'middleware-test-secret', { expiresIn: -1 });
+
+        const response = await request(createProtectedApp()).get('/protected').set('Authorization', `Bearer ${token}`);
+
+        expect(response.status).toBe(401);
+        expect(response.body.error.code).toBe('UNAUTHORIZED');
+    });
+
+    it('rejects bearer tokens without a subject', async () => {
+        const token = jwt.sign({ role: 'USER' }, 'middleware-test-secret', { expiresIn: '15m' });
+
+        const response = await request(createProtectedApp()).get('/protected').set('Authorization', `Bearer ${token}`);
+
+        expect(response.status).toBe(401);
+        expect(response.body.error.code).toBe('UNAUTHORIZED');
+    });
+
+    it('rejects valid bearer tokens for deleted users', async () => {
+        vi.mocked(prisma.user.findUnique).mockResolvedValue(null);
+        const token = jwt.sign({ sub: 'deleted-user', role: 'USER' }, 'middleware-test-secret', { expiresIn: '15m' });
+
+        const response = await request(createProtectedApp()).get('/protected').set('Authorization', `Bearer ${token}`);
+
+        expect(response.status).toBe(401);
+        expect(response.body.error.code).toBe('UNAUTHORIZED');
+    });
+
     it('accepts valid bearer tokens and attaches the authenticated user', async () => {
         vi.mocked(prisma.user.findUnique).mockResolvedValue({
             id: 'user-1',

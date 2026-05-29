@@ -17,6 +17,10 @@ vi.mock('../../src/models/prisma.js', () => ({
     prisma: {
         user: {
             findFirst: vi.fn(async ({ where }) => {
+                if (where?.email) {
+                    return users.find((user) => user.email === where.email) ?? null;
+                }
+
                 const clauses = where?.OR ?? [];
                 return users.find((user) =>
                     clauses.some((clause: Partial<MockUser>) =>
@@ -57,7 +61,7 @@ describe('auth API contract', () => {
         users.length = 0;
     });
 
-    it('registers a user and never exposes password data', async () => {
+    it('registers a user, returns a bearer token, and never exposes password data', async () => {
         const response = await api().post('/api/auth/register').send({
             username: 'alice',
             email: 'alice@example.com',
@@ -65,6 +69,9 @@ describe('auth API contract', () => {
         });
 
         expect(response.status).toBe(201);
+        expect(response.body.accessToken).toEqual(expect.any(String));
+        expect(response.body.tokenType).toBe('Bearer');
+        expect(response.body.expiresIn).toBe(900);
         expect(response.body.user).toMatchObject({
             username: 'alice',
             email: 'alice@example.com',
@@ -99,7 +106,7 @@ describe('auth API contract', () => {
         });
 
         const response = await api().post('/api/auth/login').send({
-            identifier: 'alice@example.com',
+            email: 'alice@example.com',
             password: 'StrongPass1!'
         });
 
@@ -117,7 +124,7 @@ describe('auth API contract', () => {
             password: 'StrongPass1!'
         });
         const login = await api().post('/api/auth/login').send({
-            identifier: 'alice',
+            email: 'alice@example.com',
             password: 'StrongPass1!'
         });
 

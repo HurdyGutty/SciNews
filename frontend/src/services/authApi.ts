@@ -16,7 +16,7 @@ export type RegisterInput = {
 };
 
 export type LoginInput = {
-    identifier: string;
+    email: string;
     password: string;
 };
 
@@ -27,7 +27,7 @@ export type AuthResponse = {
     user: UserProfile;
 };
 
-export function register(input: RegisterInput): Promise<{ user: UserProfile }> {
+export function register(input: RegisterInput): Promise<AuthResponse> {
     return apiClient.post('/auth/register', input);
 }
 

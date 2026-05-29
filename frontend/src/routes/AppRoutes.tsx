@@ -108,13 +108,29 @@ function ProtectedRoute() {
     return <Outlet />;
 }
 
+function PublicOnlyRoute() {
+    const { user, isLoading } = useAuth();
+
+    if (isLoading) {
+        return <p className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6">Checking authentication...</p>;
+    }
+
+    if (user) {
+        return <Navigate replace to="/profile" />;
+    }
+
+    return <Outlet />;
+}
+
 export function AppRoutes() {
     return (
         <Routes>
             <Route element={<AppLayout />}>
                 <Route index element={<HomePage />} />
-                <Route element={<AuthPage />} path="register" />
-                <Route element={<LoginPage />} path="login" />
+                <Route element={<PublicOnlyRoute />}>
+                    <Route element={<AuthPage />} path="register" />
+                    <Route element={<LoginPage />} path="login" />
+                </Route>
                 <Route element={<ProtectedRoute />}>
                     <Route element={<ProfilePage />} path="profile" />
                     <Route element={<TopicsPage />} path="topics" />

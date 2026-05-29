@@ -55,7 +55,7 @@
 
 ## Phase 3: User Story 1 - Register, log in, and access a protected account (Priority: P1) 🎯 MVP
 
-**Goal**: Visitors can register, log in using email or username, and retrieve a safe authenticated profile.
+**Goal**: Visitors can register an account and receive an authenticated session, log in later using email and password, and retrieve a safe authenticated profile.
 
 **Independent Test**: Register a new account, log in with the same credentials, call `/api/auth/me`, and verify no password data is exposed.
 

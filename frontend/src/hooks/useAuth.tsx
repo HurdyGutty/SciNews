@@ -66,10 +66,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         };
     }, [persistToken, refreshUser]);
 
-    const register = useCallback(async (input: RegisterInput) => {
-        const response = await authApi.register(input);
-        setUser(response.user);
-    }, []);
+    const register = useCallback(
+        async (input: RegisterInput) => {
+            const response = await authApi.register(input);
+            persistToken(response.accessToken);
+            setUser(response.user);
+        },
+        [persistToken]
+    );
 
     const login = useCallback(
         async (input: LoginInput) => {

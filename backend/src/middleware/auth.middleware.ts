@@ -1,6 +1,7 @@
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import jwt from 'jsonwebtoken';
 
+import { getJwtSecret } from '../config/env.js';
 import { prisma } from '../models/prisma.js';
 import { AuthenticationError, AuthorizationError } from '../services/errors.js';
 
@@ -55,14 +56,6 @@ function extractBearerToken(header: string | undefined): string | null {
     }
 
     return header.slice('Bearer '.length).trim() || null;
-}
-
-function getJwtSecret(): string {
-    const secret = process.env.JWT_SECRET;
-    if (!secret) {
-        throw new Error('JWT_SECRET is required.');
-    }
-    return secret;
 }
 
 export function requireRole(role: AuthenticatedUser['role']): RequestHandler {

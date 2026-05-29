@@ -4,8 +4,8 @@ import { authService } from '../services/auth.service.js';
 
 export const register: RequestHandler = async (req, res, next) => {
     try {
-        const user = await authService.register(req.body);
-        res.status(201).json({ user });
+        const result = await authService.register(req.body);
+        res.status(201).json(result);
     } catch (error) {
         next(error);
     }

@@ -186,6 +186,9 @@ POST /api/auth/register
 
 ```json
 {
+  "accessToken": "jwt-access-token",
+  "tokenType": "Bearer",
+  "expiresIn": 900,
   "user": {
     "id": "usr_123",
     "username": "alice",
@@ -214,12 +217,12 @@ POST /api/auth/login
 
 ```json
 {
-  "identifier": "alice@example.com",
+  "email": "alice@example.com",
   "password": "StrongPass1!"
 }
 ```
 
-`identifier` may be an email or username.
+Login uses the registered email address and password.
 
 **Success `200 OK`**:
 
@@ -241,8 +244,8 @@ POST /api/auth/login
 
 **Errors**:
 
-- `400 VALIDATION_ERROR` for missing identifier/password.
-- `401 UNAUTHORIZED` for invalid credentials. The response must not reveal whether the identifier exists.
+- `400 VALIDATION_ERROR` for missing or invalid email/password.
+- `401 UNAUTHORIZED` for invalid credentials. The response must not reveal whether the email exists.
 
 ### Get Current User
 

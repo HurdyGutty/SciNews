@@ -1,9 +1,11 @@
 import 'dotenv/config';
 
 import { app } from './app.js';
+import { getStartupEnv } from './config/env.js';
 import { prisma } from './models/prisma.js';
 
-const port = Number(process.env.PORT ?? 3000);
+const env = getStartupEnv();
+const port = env.PORT;
 
 const server = app.listen(port, () => {
     console.log(`SciNews API listening on port ${port}`);
