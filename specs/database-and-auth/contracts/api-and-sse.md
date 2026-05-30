@@ -1,0 +1,820 @@
+# API and SSE Contracts: Database & Authentication
+
+**Feature**: `001-database-and-auth`  
+**Date**: 2026-05-27  
+**Spec**: `specs/database-and-auth/spec.md`  
+**Plan**: `specs/database-and-auth/plan.md`  
+**Research**: `specs/database-and-auth/research.md`
+
+## Purpose
+
+This document defines the Phase 1 contract artifact for the Database & Authentication feature. It describes the REST API and Server-Sent Events (SSE) interface that the Express TypeScript backend exposes to the decoupled React TypeScript SPA.
+
+The contract follows the constitution constraints:
+
+- Authentication uses JWT Bearer access tokens for MVP.
+- Controllers handle HTTP mechanics only; business rules live in services.
+- Protected endpoints reject unauthenticated requests.
+- Input validation happens before persistence or business operations.
+- arXiv integration remains isolated behind services, runs automatically once per day when enabled, prevents overlapping fetch cycles, and is throttled to 1 request per 3 seconds.
+- Summary generation is cache-first.
+- SSE handlers must clean up resources on `req.on('close')`.
+
+## Global Conventions
+
+### Base URL
+
+```text
+/api
+```
+
+### Authentication
+
+Protected endpoints require:
+
+```http
+Authorization: Bearer <jwt-access-token>
+```
+
+The token payload should include the authenticated user identifier and enough standard claims to validate expiration. API responses must never expose `password` or `passwordHash`.
+
+### Content Type
+
+REST request and response bodies use JSON unless otherwise noted:
+
+```http
+Content-Type: application/json
+Accept: application/json
+```
+
+SSE uses:
+
+```http
+Accept: text/event-stream
+```
+
+### Standard Error Response
+
+All non-SSE endpoints return client-safe errors with this shape:
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Request validation failed.",
+    "details": [
+      {
+        "field": "email",
+        "message": "Email must be valid."
+      }
+    ]
+  }
+}
+```
+
+Common error codes:
+
+| HTTP Status | Code | Meaning |
+| --- | --- | --- |
+| `400` | `VALIDATION_ERROR` | Request body, params, or query failed validation |
+| `401` | `UNAUTHORIZED` | Missing, invalid, or expired authentication token |
+| `403` | `FORBIDDEN` | Authenticated user cannot perform the operation |
+| `404` | `NOT_FOUND` | Requested resource does not exist |
+| `409` | `CONFLICT` | Unique or idempotency conflict that cannot be silently resolved |
+| `429` | `RATE_LIMITED` | Application-level rate limit was reached |
+| `500` | `INTERNAL_ERROR` | Unexpected server failure |
+| `502` | `UPSTREAM_ERROR` | arXiv or summarization provider failed |
+
+### Shared DTOs
+
+#### UserProfile
+
+```json
+{
+  "id": "usr_123",
+  "username": "alice",
+  "email": "alice@example.com",
+  "role": "USER",
+  "createdAt": "2026-05-27T00:00:00.000Z",
+  "updatedAt": "2026-05-27T00:00:00.000Z"
+}
+```
+
+#### Topic
+
+```json
+{
+  "id": "topic_123",
+  "name": "Machine Learning",
+  "normalizedName": "machine learning",
+  "isSubscribed": true,
+  "createdAt": "2026-05-27T00:00:00.000Z",
+  "updatedAt": "2026-05-27T00:00:00.000Z"
+}
+```
+
+#### Paper
+
+```json
+{
+  "id": "2401.12345",
+  "title": "Example Paper Title",
+  "abstract": "Original arXiv abstract text...",
+  "authors": ["Alice Nguyen", "Bob Tran"],
+  "categories": ["cs.AI", "cs.LG"],
+  "publishDate": "2026-05-01T00:00:00.000Z",
+  "sourceLink": "https://arxiv.org/abs/2401.12345",
+  "pdfLink": "https://arxiv.org/pdf/2401.12345",
+  "summary": "Short generated summary when available.",
+  "isFavorited": false,
+  "topics": [
+    {
+      "id": "topic_123",
+      "name": "Machine Learning"
+    }
+  ],
+  "createdAt": "2026-05-27T00:00:00.000Z",
+  "updatedAt": "2026-05-27T00:00:00.000Z"
+}
+```
+
+#### Pagination
+
+Paginated list responses use:
+
+```json
+{
+  "items": [],
+  "page": 1,
+  "pageSize": 20,
+  "totalItems": 0,
+  "totalPages": 0
+}
+```
+
+Default `pageSize` is `20`; implementation may cap maximum page size to protect the backend.
+
+---
+
+## Authentication Contracts
+
+### Register User
+
+```http
+POST /api/auth/register
+```
+
+**Auth**: Not required
+
+**Request Body**:
+
+```json
+{
+  "username": "alice",
+  "email": "alice@example.com",
+  "password": "StrongPass1!"
+}
+```
+
+**Validation**:
+
+- `username`: required, trimmed, unique.
+- `email`: required, valid email, unique.
+- `password`: minimum 8 characters and includes at least 1 uppercase letter, 1 lowercase letter, 1 digit, and 1 special character.
+
+**Success `201 Created`**:
+
+```json
+{
+  "accessToken": "jwt-access-token",
+  "tokenType": "Bearer",
+  "expiresIn": 900,
+  "user": {
+    "id": "usr_123",
+    "username": "alice",
+    "email": "alice@example.com",
+    "role": "USER",
+    "createdAt": "2026-05-27T00:00:00.000Z",
+    "updatedAt": "2026-05-27T00:00:00.000Z"
+  }
+}
+```
+
+**Errors**:
+
+- `400 VALIDATION_ERROR` for invalid input or weak password.
+- `409 CONFLICT` for duplicate username or email.
+
+### Login User
+
+```http
+POST /api/auth/login
+```
+
+**Auth**: Not required
+
+**Request Body**:
+
+```json
+{
+  "email": "alice@example.com",
+  "password": "StrongPass1!"
+}
+```
+
+Login uses the registered email address and password.
+
+**Success `200 OK`**:
+
+```json
+{
+  "accessToken": "jwt-access-token",
+  "tokenType": "Bearer",
+  "expiresIn": 900,
+  "user": {
+    "id": "usr_123",
+    "username": "alice",
+    "email": "alice@example.com",
+    "role": "USER",
+    "createdAt": "2026-05-27T00:00:00.000Z",
+    "updatedAt": "2026-05-27T00:00:00.000Z"
+  }
+}
+```
+
+**Errors**:
+
+- `400 VALIDATION_ERROR` for missing or invalid email/password.
+- `401 UNAUTHORIZED` for invalid credentials. The response must not reveal whether the email exists.
+
+### Get Current User
+
+```http
+GET /api/auth/me
+```
+
+**Auth**: Required
+
+**Success `200 OK`**:
+
+```json
+{
+  "user": {
+    "id": "usr_123",
+    "username": "alice",
+    "email": "alice@example.com",
+    "role": "USER",
+    "createdAt": "2026-05-27T00:00:00.000Z",
+    "updatedAt": "2026-05-27T00:00:00.000Z"
+  }
+}
+```
+
+**Errors**:
+
+- `401 UNAUTHORIZED` for missing, invalid, or expired token.
+
+---
+
+## Topic Contracts
+
+All topic endpoints require authentication.
+
+### List Topics
+
+```http
+GET /api/topics?subscribedOnly=false
+```
+
+**Query Parameters**:
+
+| Name | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `subscribedOnly` | boolean | No | When `true`, return only topics subscribed by the current user |
+
+**Success `200 OK`**:
+
+```json
+{
+  "topics": [
+    {
+      "id": "topic_123",
+      "name": "Machine Learning",
+      "normalizedName": "machine learning",
+      "isSubscribed": true,
+      "createdAt": "2026-05-27T00:00:00.000Z",
+      "updatedAt": "2026-05-27T00:00:00.000Z"
+    }
+  ]
+}
+```
+
+### Create Topic
+
+```http
+POST /api/topics
+```
+
+**Request Body**:
+
+```json
+{
+  "name": "Machine Learning"
+}
+```
+
+**Validation**:
+
+- `name`: required, trimmed, non-empty.
+- `normalizedName`: derived by the service and unique.
+
+**Success `201 Created`**:
+
+```json
+{
+  "topic": {
+    "id": "topic_123",
+    "name": "Machine Learning",
+    "normalizedName": "machine learning",
+    "isSubscribed": false,
+    "createdAt": "2026-05-27T00:00:00.000Z",
+    "updatedAt": "2026-05-27T00:00:00.000Z"
+  }
+}
+```
+
+**Errors**:
+
+- `400 VALIDATION_ERROR` for invalid name.
+- `409 CONFLICT` if the normalized topic already exists and the endpoint is implemented as strict create.
+
+### Update Topic
+
+```http
+PATCH /api/topics/:topicId
+```
+
+**Request Body**:
+
+```json
+{
+  "name": "AI Agents"
+}
+```
+
+**Success `200 OK`**:
+
+```json
+{
+  "topic": {
+    "id": "topic_123",
+    "name": "AI Agents",
+    "normalizedName": "ai agents",
+    "isSubscribed": true,
+    "createdAt": "2026-05-27T00:00:00.000Z",
+    "updatedAt": "2026-05-27T01:00:00.000Z"
+  }
+}
+```
+
+**Errors**:
+
+- `400 VALIDATION_ERROR` for invalid name.
+- `404 NOT_FOUND` if the topic does not exist.
+- `409 CONFLICT` if another topic already uses the normalized name.
+
+### Delete Topic
+
+```http
+DELETE /api/topics/:topicId
+```
+
+**Success `204 No Content`**
+
+Deleting a topic removes `UserTopic` and `PaperTopic` rows but must preserve stored `Paper` records.
+
+**Errors**:
+
+- `404 NOT_FOUND` if the topic does not exist.
+
+### Subscribe to Topic
+
+```http
+POST /api/topics/:topicId/subscribe
+```
+
+**Success `200 OK`**:
+
+```json
+{
+  "topicId": "topic_123",
+  "subscribed": true
+}
+```
+
+Subscribing repeatedly is idempotent and must not create duplicate `UserTopic` records.
+
+**Errors**:
+
+- `404 NOT_FOUND` if the topic does not exist.
+
+### Unsubscribe from Topic
+
+```http
+DELETE /api/topics/:topicId/subscribe
+```
+
+**Success `200 OK`**:
+
+```json
+{
+  "topicId": "topic_123",
+  "subscribed": false
+}
+```
+
+Unsubscribing when not subscribed is safe and idempotent.
+
+**Errors**:
+
+- `404 NOT_FOUND` if the topic does not exist.
+
+---
+
+## Paper Contracts
+
+All paper endpoints require authentication.
+
+### List Papers
+
+```http
+GET /api/papers?page=1&pageSize=20&keyword=agent&topicId=topic_123&category=cs.AI&author=Alice&publishedFrom=2026-01-01&publishedTo=2026-05-27
+```
+
+**Query Parameters**:
+
+| Name | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `page` | integer | No | Defaults to `1` |
+| `pageSize` | integer | No | Defaults to `20` |
+| `keyword` | string | No | Search title/abstract where supported |
+| `topicId` | string | No | Filter by associated topic |
+| `category` | string | No | Filter by arXiv category |
+| `author` | string | No | Filter by author name |
+| `publishedFrom` | date | No | Inclusive date lower bound |
+| `publishedTo` | date | No | Inclusive date upper bound |
+
+**Success `200 OK`**:
+
+```json
+{
+  "items": [
+    {
+      "id": "2401.12345",
+      "title": "Example Paper Title",
+      "authors": ["Alice Nguyen", "Bob Tran"],
+      "categories": ["cs.AI", "cs.LG"],
+      "publishDate": "2026-05-01T00:00:00.000Z",
+      "sourceLink": "https://arxiv.org/abs/2401.12345",
+      "pdfLink": "https://arxiv.org/pdf/2401.12345",
+      "summary": "Short generated summary when available.",
+      "isFavorited": false,
+      "topics": [
+        {
+          "id": "topic_123",
+          "name": "Machine Learning"
+        }
+      ]
+    }
+  ],
+  "page": 1,
+  "pageSize": 20,
+  "totalItems": 1,
+  "totalPages": 1
+}
+```
+
+No matches return an empty `items` array with `200 OK`.
+
+### Get Paper Detail
+
+```http
+GET /api/papers/:paperId
+```
+
+**Success `200 OK`**:
+
+```json
+{
+  "paper": {
+    "id": "2401.12345",
+    "title": "Example Paper Title",
+    "abstract": "Original arXiv abstract text...",
+    "authors": ["Alice Nguyen", "Bob Tran"],
+    "categories": ["cs.AI", "cs.LG"],
+    "publishDate": "2026-05-01T00:00:00.000Z",
+    "sourceLink": "https://arxiv.org/abs/2401.12345",
+    "pdfLink": "https://arxiv.org/pdf/2401.12345",
+    "summary": "Short generated summary when available.",
+    "isFavorited": false,
+    "topics": [
+      {
+        "id": "topic_123",
+        "name": "Machine Learning"
+      }
+    ],
+    "createdAt": "2026-05-27T00:00:00.000Z",
+    "updatedAt": "2026-05-27T00:00:00.000Z"
+  }
+}
+```
+
+**Errors**:
+
+- `404 NOT_FOUND` if the paper does not exist.
+
+### Generate or Read Summary
+
+```http
+POST /api/papers/:paperId/summary
+```
+
+**Success `200 OK`**:
+
+```json
+{
+  "paperId": "2401.12345",
+  "summary": "Short generated summary.",
+  "cached": true
+}
+```
+
+**Behavior**:
+
+- If `Paper.summary` exists and is valid, return it with `cached: true`.
+- If missing, call the summarization service, store the result, return it with `cached: false`, and emit `paper.summarized`.
+- Controllers must not call external model clients directly.
+
+**Errors**:
+
+- `404 NOT_FOUND` if the paper does not exist.
+- `502 UPSTREAM_ERROR` if the summarization provider fails and no cached summary exists.
+
+---
+
+## Favorite Contracts
+
+All favorite endpoints require authentication.
+
+### Favorite Paper
+
+```http
+POST /api/papers/:paperId/favorite
+```
+
+**Success `200 OK`**:
+
+```json
+{
+  "paperId": "2401.12345",
+  "favorited": true
+}
+```
+
+Favoriting repeatedly is idempotent and must not create duplicate `Favorite` records.
+
+**Errors**:
+
+- `404 NOT_FOUND` if the paper does not exist.
+
+### Unfavorite Paper
+
+```http
+DELETE /api/papers/:paperId/favorite
+```
+
+**Success `200 OK`**:
+
+```json
+{
+  "paperId": "2401.12345",
+  "favorited": false
+}
+```
+
+Unfavoriting a non-favorited paper is safe and idempotent.
+
+**Errors**:
+
+- `404 NOT_FOUND` if the paper does not exist.
+
+### List Current User Favorites
+
+```http
+GET /api/favorites?page=1&pageSize=20
+```
+
+**Success `200 OK`**:
+
+```json
+{
+  "items": [
+    {
+      "paperId": "2401.12345",
+      "createdAt": "2026-05-27T00:00:00.000Z",
+      "paper": {
+        "id": "2401.12345",
+        "title": "Example Paper Title",
+        "authors": ["Alice Nguyen", "Bob Tran"],
+        "publishDate": "2026-05-01T00:00:00.000Z",
+        "sourceLink": "https://arxiv.org/abs/2401.12345",
+        "summary": "Short generated summary when available."
+      }
+    }
+  ],
+  "page": 1,
+  "pageSize": 20,
+  "totalItems": 1,
+  "totalPages": 1
+}
+```
+
+---
+
+## SSE Contract
+
+### Open Event Stream
+
+```http
+GET /api/sse
+```
+
+**Auth**: Required
+
+**Request Headers**:
+
+```http
+Authorization: Bearer <jwt-access-token>
+Accept: text/event-stream
+```
+
+**Success `200 OK` Headers**:
+
+```http
+Content-Type: text/event-stream
+Cache-Control: no-cache
+Connection: keep-alive
+```
+
+The server may send an initial connection event:
+
+```text
+event: connected
+data: {"userId":"usr_123","connectedAt":"2026-05-27T00:00:00.000Z"}
+
+```
+
+The Express handler must listen for disconnects:
+
+```ts
+req.on('close', () => {
+  // remove listeners, clear timers, release connection resources
+});
+```
+
+### Event Envelope
+
+Each typed event uses this payload shape:
+
+```json
+{
+  "eventId": "evt_123",
+  "sentAt": "2026-05-27T00:00:00.000Z",
+  "data": {}
+}
+```
+
+### `paper.created`
+
+Emitted after a paper is newly stored from arXiv.
+
+```text
+event: paper.created
+data: {"eventId":"evt_123","sentAt":"2026-05-27T00:00:00.000Z","data":{"paperId":"2401.12345","title":"Example Paper Title","topicIds":["topic_123"]}}
+
+```
+
+### `paper.summarized`
+
+Emitted after a missing summary is generated and persisted.
+
+```text
+event: paper.summarized
+data: {"eventId":"evt_124","sentAt":"2026-05-27T00:00:00.000Z","data":{"paperId":"2401.12345","summaryAvailable":true}}
+
+```
+
+### `fetch.completed`
+
+Emitted after a fetch cycle completes successfully.
+
+```text
+event: fetch.completed
+data: {"eventId":"evt_125","sentAt":"2026-05-27T00:00:00.000Z","data":{"topicId":"topic_123","fetchedCount":10,"createdCount":3,"deduplicatedCount":7}}
+
+```
+
+### `fetch.failed`
+
+Emitted after a fetch cycle fails due to arXiv unavailability, invalid upstream data, or another recoverable fetch error.
+
+```text
+event: fetch.failed
+data: {"eventId":"evt_126","sentAt":"2026-05-27T00:00:00.000Z","data":{"topicId":"topic_123","code":"UPSTREAM_ERROR","message":"Unable to fetch papers from arXiv."}}
+
+```
+
+---
+
+## Internal Service Boundary Contracts
+
+These are not public HTTP endpoints, but they define expectations needed for test-first implementation.
+
+### arXiv Fetch Service
+
+```ts
+type ArxivSearchInput = {
+  query: string;
+  topicId?: string;
+  maxResults?: number;
+};
+
+type ArxivPaperMetadata = {
+  id: string; // canonical arXiv ID
+  title: string;
+  abstract: string;
+  authors: string[];
+  categories: string[];
+  publishDate: string;
+  sourceLink: string;
+  pdfLink?: string;
+};
+```
+
+Rules:
+
+- All outbound arXiv requests pass through this service.
+- Requests are serialized and spaced by at least `ARXIV_RATE_LIMIT_MS`, default `3000`.
+- Returned IDs are canonicalized before persistence.
+
+### Daily arXiv Fetch Scheduler
+
+```ts
+type FetchSchedulerOptions = {
+  intervalMs?: number; // defaults to 86400000, once per day
+  maxResults?: number;
+  enabled?: boolean;
+  runImmediately?: boolean;
+};
+```
+
+Rules:
+
+- Automatic fetching runs once per day when `ARXIV_FETCH_ENABLED="true"`.
+- The default scheduler interval is `86400000` milliseconds.
+- A scheduler cycle MUST NOT start if a previous scheduler cycle is still running.
+- The scheduler must stop during backend graceful shutdown.
+- `POST /api/papers/fetch?maxResults=...` remains available only to admins for manual local smoke testing.
+
+### Summarization Service
+
+```ts
+type SummarizeInput = {
+  paperId: string;
+  abstract: string;
+};
+
+type SummarizeResult = {
+  summary: string;
+};
+```
+
+Rules:
+
+- `paper.service.ts` checks `Paper.summary` before invoking the provider.
+- Provider failures are converted to client-safe API errors.
+- The provider interface must be mockable in Vitest.
+
+## Contract Test Checklist
+
+- Register rejects weak passwords and duplicate username/email.
+- Login returns JWT and safe user profile for valid credentials.
+- Protected endpoints return `401 UNAUTHORIZED` without a valid Bearer token.
+- Topic create/update normalizes names and prevents accidental duplicates.
+- Topic subscribe/unsubscribe operations are idempotent.
+- Paper list supports pagination and empty results.
+- Paper storage uses canonical arXiv ID and conflict-safe upsert behavior.
+- Summary endpoint returns cached summaries without invoking the provider again.
+- Favorite/unfavorite operations are idempotent per user and paper.
+- SSE emits typed `paper.created`, `paper.summarized`, `fetch.completed`, and `fetch.failed` events.
+- SSE disconnect handling performs `req.on('close')` cleanup.
