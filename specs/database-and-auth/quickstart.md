@@ -25,6 +25,10 @@ JWT_SECRET="replace-with-local-development-secret"
 BCRYPT_COST="12"
 ARXIV_BASE_URL="https://export.arxiv.org/api/query"
 ARXIV_RATE_LIMIT_MS="3000"
+ARXIV_FETCH_ENABLED="true"
+ARXIV_FETCH_INTERVAL_MS="86400000"
+ARXIV_FETCH_RUN_IMMEDIATELY="false"
+ARXIV_FETCH_MAX_RESULTS="25"
 ```
 
 If the implementation chooses HTTP-only session cookies instead of Bearer tokens, add the required session secret and cookie configuration variables during implementation.
@@ -123,7 +127,7 @@ pnpm dev
 3. Call the current-user endpoint.
 4. Create a topic.
 5. Subscribe to the topic.
-6. Trigger or run an arXiv fetch cycle. For local smoke testing, log in as the seeded admin user and call `POST /api/papers/fetch?maxResults=1` with the returned Bearer token.
+6. Confirm the backend daily arXiv scheduler is enabled with `ARXIV_FETCH_ENABLED="true"` and `ARXIV_FETCH_INTERVAL_MS="86400000"`, or trigger a fetch manually for local smoke testing by logging in as the seeded admin user and calling `POST /api/papers/fetch?maxResults=1` with the returned Bearer token.
 7. Confirm papers are stored once by canonical arXiv ID.
 8. Open the paginated paper feed.
 9. Open a paper detail view.
@@ -139,7 +143,7 @@ pnpm dev
 - Frontend is a decoupled React SPA.
 - Backend is Express + TypeScript.
 - Database is PostgreSQL through Prisma.
-- arXiv fetching is isolated and throttled to 1 request per 3 seconds.
+- arXiv fetching is isolated, scheduled once per day when enabled, non-overlapping, and throttled to 1 request per 3 seconds.
 - Paper ingestion is duplicate-safe by arXiv ID.
 - Summarization is cache-first.
 - SSE uses `req.on('close')` cleanup.

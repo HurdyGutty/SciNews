@@ -5,10 +5,20 @@ import { sseService, type SseService } from './sse.service.js';
 
 export type FetchTopicResult = {
     topicId: string;
+    status: 'completed';
     fetchedCount: number;
     createdCount: number;
     deduplicatedCount: number;
 };
+
+export type FetchTopicFailure = {
+    topicId: string;
+    status: 'failed';
+    code: 'UPSTREAM_ERROR';
+    message: string;
+};
+
+export type FetchTrackedTopicResult = FetchTopicResult | FetchTopicFailure;
 
 export class FetchService {
     constructor(
@@ -18,7 +28,7 @@ export class FetchService {
         private readonly events: SseService = sseService
     ) { }
 
-    async fetchForTrackedTopics(maxResults?: number): Promise<FetchTopicResult[]> {
+    async fetchForTrackedTopics(maxResults?: number): Promise<FetchTrackedTopicResult[]> {
         const topics = await this.db.topic.findMany({
             where: {
                 users: {
@@ -28,9 +38,13 @@ export class FetchService {
             orderBy: { name: 'asc' }
         });
 
-        const results: FetchTopicResult[] = [];
+        const results: FetchTrackedTopicResult[] = [];
         for (const topic of topics) {
-            results.push(await this.fetchForTopic(topic.id, topic.name, maxResults));
+            try {
+                results.push(await this.fetchForTopic(topic.id, topic.name, maxResults));
+            } catch (error) {
+                results.push(this.toFetchFailure(topic.id, error));
+            }
         }
 
         return results;
@@ -50,6 +64,7 @@ export class FetchService {
 
             const result = {
                 topicId,
+                status: 'completed' as const,
                 fetchedCount: fetchedPapers.length,
                 createdCount,
                 deduplicatedCount: fetchedPapers.length - createdCount
@@ -67,6 +82,15 @@ export class FetchService {
 
             throw error;
         }
+    }
+
+    private toFetchFailure(topicId: string, error: unknown): FetchTopicFailure {
+        return {
+            topicId,
+            status: 'failed',
+            code: 'UPSTREAM_ERROR',
+            message: error instanceof Error ? error.message : 'Unable to fetch papers from arXiv.'
+        };
     }
 }
 

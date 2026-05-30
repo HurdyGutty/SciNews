@@ -19,17 +19,24 @@ function createMockDb() {
         db: {
             paper: {
                 findUnique: vi.fn(async ({ where }: { where: { id: string } }) => papers.get(where.id) ?? null),
-                upsert: vi.fn(async ({ where, create, update }: { where: { id: string }; create: MockPaper; update: Partial<MockPaper> }) => {
-                    const existing = papers.get(where.id);
-                    if (existing) {
-                        const updated = { ...existing, ...update, updatedAt: now };
-                        papers.set(where.id, updated);
-                        return updated;
+                create: vi.fn(async ({ data }: { data: MockPaper }) => {
+                    if (papers.has(data.id)) {
+                        throw Object.assign(new Error('Unique constraint failed'), { code: 'P2002' });
                     }
 
-                    const created = { ...create, createdAt: now, updatedAt: now };
-                    papers.set(where.id, created);
+                    const created = { ...data, createdAt: now, updatedAt: now };
+                    papers.set(data.id, created);
                     return created;
+                }),
+                update: vi.fn(async ({ where, data }: { where: { id: string }; data: Partial<MockPaper> }) => {
+                    const existing = papers.get(where.id);
+                    if (!existing) {
+                        throw new Error('Paper not found');
+                    }
+
+                    const updated = { ...existing, ...data, updatedAt: now };
+                    papers.set(where.id, updated);
+                    return updated;
                 })
             },
             paperTopic: {
@@ -81,5 +88,14 @@ describe('PaperService ingestion', () => {
 
         expect(mock.paperTopics).toHaveLength(1);
         expect(mock.paperTopics.has('2401.12345:topic-1')).toBe(true);
+    });
+
+    it('reports created once when concurrent ingestion hits a unique conflict', async () => {
+        const first = await service.ingestPaper(paperInput);
+        const second = await service.ingestPaper({ ...paperInput, title: 'Concurrent Update' });
+
+        expect([first.created, second.created].filter(Boolean)).toHaveLength(1);
+        expect(mock.papers).toHaveLength(1);
+        expect(mock.papers.get('2401.12345')?.title).toBe('Concurrent Update');
     });
 });

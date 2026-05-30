@@ -24,9 +24,9 @@ Implement the database and authentication foundation for SciNews. The feature de
 
 **Project Type**: Web application with separate backend and frontend projects
 
-**Performance Goals**: Paper feed must be paginated; summarization must return cached summaries without repeated external calls; arXiv fetching must never exceed 1 request per 3 seconds; backend services must remain independently testable without launching the full HTTP server
+**Performance Goals**: Paper feed must be paginated; summarization must return cached summaries without repeated external calls; automatic arXiv fetching runs once per day and must never exceed 1 request per 3 seconds; backend services must remain independently testable without launching the full HTTP server
 
-**Constraints**: Must follow MVC + Service separation; controllers must not contain business logic; frontend must not be rendered by Express views; arXiv calls must be serialized/throttled; paper ingestion must use deterministic arXiv ID and conflict-safe writes; SSE must clean up resources on `req.on('close')`; error boundaries must be explicit and graceful
+**Constraints**: Must follow MVC + Service separation; controllers must not contain business logic; frontend must not be rendered by Express views; automatic arXiv fetch scheduling must run daily without overlapping fetch cycles; arXiv calls must be serialized/throttled; paper ingestion must use deterministic arXiv ID and conflict-safe writes; SSE must clean up resources on `req.on('close')`; error boundaries must be explicit and graceful
 
 **Scale/Scope**: MVP supports multiple registered users, global topics, per-user topic subscriptions, shared paper storage, per-user favorites, paper feed/search/detail, summary caching, and SSE paper/fetch/summary notifications. Advanced recommendations, duplicate detection, trends, and scoring are planned as later user-story slices.
 
@@ -79,6 +79,8 @@ backend/
 │   │   ├── paper.service.ts
 │   │   ├── favorite.service.ts
 │   │   ├── arxiv.service.ts
+│   │   ├── fetch.service.ts
+│   │   ├── fetch-scheduler.service.ts
 │   │   ├── summarization.service.ts
 │   │   └── sse.service.ts
 │   ├── models/
@@ -124,6 +126,7 @@ Research must resolve these decisions before final design artifacts:
 - Canonical arXiv ID format: whether version suffixes are stripped for deduplication.
 - Paper metadata shape: authors/categories as JSON/arrays initially or normalized tables later.
 - arXiv throttling design: queue/lock implementation that guarantees 1 request per 3 seconds.
+- Daily arXiv scheduler design: opt-in process-local interval that runs every 24 hours, prevents overlapping fetch cycles, and can be stopped during graceful shutdown.
 - Summarization provider boundary: interface that allows Vitest mocks and cache-first behavior.
 - SSE event schema: event names and payloads for paper/fetch/summary updates.
 

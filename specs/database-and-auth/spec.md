@@ -54,7 +54,7 @@ The system automatically queries arXiv for papers matching tracked topics, keywo
 
 **Acceptance Scenarios**:
 
-1. **Given** one or more tracked topics, **When** the fetch routine runs, **Then** the system queries arXiv using topic, keyword, or author criteria and stores returned paper metadata.
+1. **Given** one or more tracked topics, **When** the daily automatic fetch routine runs, **Then** the system queries arXiv using topic, keyword, or author criteria and stores returned paper metadata.
 2. **Given** arXiv returns the same paper from multiple overlapping queries, **When** storage is attempted, **Then** the system keeps one paper record identified by deterministic arXiv ID and does not fail with a unique-constraint error.
 3. **Given** multiple fetch requests are scheduled, **When** they target arXiv, **Then** requests are serialized and throttled to no more than one request every three seconds.
 
@@ -143,7 +143,7 @@ An authenticated user receives related-paper recommendations, duplicate or near-
 - **FR-010**: Users MUST be able to subscribe to and unsubscribe from topics.
 - **FR-011**: System MUST prevent duplicate user-topic subscriptions.
 - **FR-012**: System MUST retain previously fetched papers when a topic is deleted.
-- **FR-013**: System MUST automatically fetch papers from arXiv using tracked topics, keywords, or authors.
+- **FR-013**: System MUST automatically fetch papers from arXiv once per day using tracked topics, keywords, or authors, with an admin-safe manual trigger allowed for local smoke testing.
 - **FR-014**: System MUST serialize and throttle arXiv requests to a maximum of one request every three seconds.
 - **FR-015**: System MUST store paper title, abstract, authors, publication date, source link, and deterministic arXiv ID.
 - **FR-016**: System MUST use the unique arXiv ID as the natural identifier or uniqueness constraint for stored papers.
@@ -180,7 +180,7 @@ An authenticated user receives related-paper recommendations, duplicate or near-
 - **SC-001**: A new user can register, log in, and retrieve their authenticated profile through protected access without password data being exposed.
 - **SC-002**: Invalid registration input, weak passwords, duplicate usernames, and duplicate emails are rejected with clear client-facing errors.
 - **SC-003**: An authenticated user can create a topic, subscribe to it, unsubscribe from it, and list their tracked topics without duplicate subscription records.
-- **SC-004**: A fetch cycle stores arXiv paper metadata using deterministic arXiv IDs and does not create duplicate paper records for overlapping search results.
+- **SC-004**: A daily automatic fetch cycle stores arXiv paper metadata using deterministic arXiv IDs and does not create duplicate paper records for overlapping search results.
 - **SC-005**: arXiv requests are never executed more frequently than one request every three seconds by the application fetch routine.
 - **SC-006**: A user can browse a paginated paper feed, filter/search it, and open a detail view containing required metadata.
 - **SC-007**: A missing paper summary is generated once and subsequent summary reads use the cached value without another external model request.

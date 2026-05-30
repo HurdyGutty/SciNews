@@ -1,3 +1,5 @@
+import { getArxivBaseUrl, getArxivRateLimitMs } from '../config/env.js';
+
 export type ArxivSearchInput = {
     query: string;
     topicId?: string;
@@ -23,9 +25,6 @@ export type ArxivServiceOptions = {
     baseUrl?: string;
 };
 
-const DEFAULT_BASE_URL = 'https://export.arxiv.org/api/query';
-const DEFAULT_RATE_LIMIT_MS = Number(process.env.ARXIV_RATE_LIMIT_MS ?? 3000);
-
 export class ArxivService {
     private readonly fetchXml: FetchXml;
     private readonly rateLimitMs: number;
@@ -35,8 +34,8 @@ export class ArxivService {
 
     constructor(options: ArxivServiceOptions = {}) {
         this.fetchXml = options.fetchXml ?? defaultFetchXml;
-        this.rateLimitMs = options.rateLimitMs ?? DEFAULT_RATE_LIMIT_MS;
-        this.baseUrl = options.baseUrl ?? DEFAULT_BASE_URL;
+        this.rateLimitMs = options.rateLimitMs ?? getArxivRateLimitMs();
+        this.baseUrl = options.baseUrl ?? getArxivBaseUrl();
     }
 
     search(input: ArxivSearchInput): Promise<ArxivPaperMetadata[]> {

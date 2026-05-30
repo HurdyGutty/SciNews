@@ -95,31 +95,8 @@ export class PaperService {
 
     async ingestPaper(input: PaperIngestionInput): Promise<PaperIngestionResult> {
         const paperId = canonicalizeArxivId(input.id);
-        const existingPaper = await this.db.paper.findUnique({ where: { id: paperId } });
-        const created = !existingPaper;
-
-        await this.db.paper.upsert({
-            where: { id: paperId },
-            create: {
-                id: paperId,
-                title: input.title,
-                abstract: input.abstract,
-                authors: input.authors as Prisma.InputJsonValue,
-                categories: input.categories,
-                publishDate: new Date(input.publishDate),
-                sourceLink: input.sourceLink,
-                pdfLink: input.pdfLink
-            },
-            update: {
-                title: input.title,
-                abstract: input.abstract,
-                authors: input.authors as Prisma.InputJsonValue,
-                categories: input.categories,
-                publishDate: new Date(input.publishDate),
-                sourceLink: input.sourceLink,
-                pdfLink: input.pdfLink
-            }
-        });
+        const paperData = this.toPaperPersistenceData(paperId, input);
+        const created = await this.createOrUpdatePaper(paperId, paperData);
 
         await this.db.paperTopic.upsert({
             where: { paperId_topicId: { paperId, topicId: input.topicId } },
@@ -138,6 +115,45 @@ export class PaperService {
         }
 
         return { paperId, created };
+    }
+
+    private async createOrUpdatePaper(
+        paperId: string,
+        data: Prisma.PaperUncheckedCreateInput
+    ): Promise<boolean> {
+        try {
+            await this.db.paper.create({ data });
+            return true;
+        } catch (error) {
+            if (!this.isUniqueConstraintError(error)) {
+                throw error;
+            }
+
+            await this.db.paper.update({ where: { id: paperId }, data: this.toPaperUpdateData(data) });
+            return false;
+        }
+    }
+
+    private toPaperPersistenceData(paperId: string, input: PaperIngestionInput): Prisma.PaperUncheckedCreateInput {
+        return {
+            id: paperId,
+            title: input.title,
+            abstract: input.abstract,
+            authors: input.authors as Prisma.InputJsonValue,
+            categories: input.categories,
+            publishDate: new Date(input.publishDate),
+            sourceLink: input.sourceLink,
+            pdfLink: input.pdfLink
+        };
+    }
+
+    private toPaperUpdateData(data: Prisma.PaperUncheckedCreateInput): Prisma.PaperUncheckedUpdateInput {
+        const { id: _id, ...updateData } = data;
+        return updateData;
+    }
+
+    private isUniqueConstraintError(error: unknown): boolean {
+        return typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002';
     }
 
     async listPapers(userId: string, query: PaperListQuery): Promise<PaginatedPapers> {

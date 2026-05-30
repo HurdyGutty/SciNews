@@ -16,7 +16,7 @@ The contract follows the constitution constraints:
 - Controllers handle HTTP mechanics only; business rules live in services.
 - Protected endpoints reject unauthenticated requests.
 - Input validation happens before persistence or business operations.
-- arXiv integration remains isolated behind services and is throttled to 1 request per 3 seconds.
+- arXiv integration remains isolated behind services, runs automatically once per day when enabled, prevents overlapping fetch cycles, and is throttled to 1 request per 3 seconds.
 - Summary generation is cache-first.
 - SSE handlers must clean up resources on `req.on('close')`.
 
@@ -766,6 +766,25 @@ Rules:
 - All outbound arXiv requests pass through this service.
 - Requests are serialized and spaced by at least `ARXIV_RATE_LIMIT_MS`, default `3000`.
 - Returned IDs are canonicalized before persistence.
+
+### Daily arXiv Fetch Scheduler
+
+```ts
+type FetchSchedulerOptions = {
+  intervalMs?: number; // defaults to 86400000, once per day
+  maxResults?: number;
+  enabled?: boolean;
+  runImmediately?: boolean;
+};
+```
+
+Rules:
+
+- Automatic fetching runs once per day when `ARXIV_FETCH_ENABLED="true"`.
+- The default scheduler interval is `86400000` milliseconds.
+- A scheduler cycle MUST NOT start if a previous scheduler cycle is still running.
+- The scheduler must stop during backend graceful shutdown.
+- `POST /api/papers/fetch?maxResults=...` remains available only to admins for manual local smoke testing.
 
 ### Summarization Service
 
