@@ -54,4 +54,45 @@ describe('SseService', () => {
         expect(writable.end).toHaveBeenCalledTimes(1);
         expect(writable.write).toHaveBeenCalledTimes(1);
     });
+
+    it('drops a connection when the initial connected event cannot be written', () => {
+        const writable = createWritable();
+        writable.write.mockImplementation(() => {
+            throw new Error('client disconnected');
+        });
+
+        expect(() => service.connect('user-1', writable)).not.toThrow();
+
+        expect(service.connectionCount).toBe(0);
+        expect(writable.end).toHaveBeenCalledTimes(1);
+    });
+
+    it('continues broadcasting to healthy connections when one write fails', () => {
+        const broken = createWritable();
+        const healthy = createWritable();
+        service.connect('broken-user', broken);
+        service.connect('healthy-user', healthy);
+        broken.write.mockImplementation(() => {
+            throw new Error('write failed');
+        });
+        healthy.write.mockClear();
+
+        expect(() => service.broadcast('paper.summarized', { paperId: '2401.12345', summaryAvailable: true })).not.toThrow();
+
+        expect(service.connectionCount).toBe(1);
+        expect(broken.end).toHaveBeenCalledTimes(1);
+        expect(healthy.write).toHaveBeenCalledWith(expect.stringContaining('event: paper.summarized'));
+    });
+
+    it('ignores end errors during cleanup', () => {
+        const writable = createWritable();
+        const connection = service.connect('user-1', writable);
+        writable.end.mockImplementation(() => {
+            throw new Error('already closed');
+        });
+
+        expect(() => connection.close()).not.toThrow();
+
+        expect(service.connectionCount).toBe(0);
+    });
 });

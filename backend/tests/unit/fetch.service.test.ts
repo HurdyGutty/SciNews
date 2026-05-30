@@ -65,7 +65,6 @@ describe('FetchService', () => {
         });
         expect(events.broadcast).toHaveBeenCalledWith('fetch.completed', {
             topicId: 'topic-2',
-            status: 'completed',
             fetchedCount: 1,
             createdCount: 1,
             deduplicatedCount: 0

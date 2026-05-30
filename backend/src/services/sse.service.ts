@@ -37,7 +37,12 @@ export class SseService {
         const id = `${this.createEventId()}-${++this.connectionSequence}`;
         this.connections.set(id, { userId, writable });
 
-        this.writeRaw(writable, 'connected', { userId, connectedAt: new Date().toISOString() });
+        try {
+            this.writeRaw(writable, 'connected', { userId, connectedAt: new Date().toISOString() });
+        } catch (_error) {
+            this.connections.delete(id);
+            this.safeEnd(writable);
+        }
 
         return {
             id,
@@ -53,12 +58,17 @@ export class SseService {
         }
 
         this.connections.delete(connectionId);
-        connection.writable.end();
+        this.safeEnd(connection.writable);
     }
 
     broadcast<EventName extends Exclude<SseEventName, 'connected'>>(event: EventName, data: SseEventMap[EventName]): void {
-        for (const connection of this.connections.values()) {
-            this.writeRaw(connection.writable, event, data);
+        for (const [connectionId, connection] of this.connections.entries()) {
+            try {
+                this.writeRaw(connection.writable, event, data);
+            } catch (_error) {
+                this.connections.delete(connectionId);
+                this.safeEnd(connection.writable);
+            }
         }
     }
 
@@ -70,6 +80,14 @@ export class SseService {
         };
 
         writable.write(`event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`);
+    }
+
+    private safeEnd(writable: SseWritable): void {
+        try {
+            writable.end();
+        } catch (_error) {
+            // The client may already be gone; cleanup must remain best-effort and idempotent.
+        }
     }
 }
 

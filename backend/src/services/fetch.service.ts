@@ -70,7 +70,12 @@ export class FetchService {
                 deduplicatedCount: fetchedPapers.length - createdCount
             };
 
-            this.events.broadcast('fetch.completed', result);
+            this.events.broadcast('fetch.completed', {
+                topicId: result.topicId,
+                fetchedCount: result.fetchedCount,
+                createdCount: result.createdCount,
+                deduplicatedCount: result.deduplicatedCount
+            });
 
             return result;
         } catch (error) {
