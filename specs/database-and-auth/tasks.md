@@ -223,13 +223,16 @@
 - [x] T085 Re-check constitution compliance for MVC/service separation, arXiv throttling, summary caching, SSE cleanup, and TypeScript-first implementation
 - [x] T086 Update implementation notes or README files if setup commands differ from `quickstart.md`
 
-**Final validation notes (2026-05-29)**:
+**Final validation notes (updated 2026-05-30)**:
 
 - Added admin-safe local fetch trigger: `POST /api/papers/fetch?maxResults=1`, protected by Bearer auth and `ADMIN` role.
 - Seed data now includes `admin@scinews.local` / `AdminPassword123!` for the local fetch smoke path.
-- Backend validation passed: `npm run build && npm test` (`21` test files, `77` tests).
-- Frontend validation passed: `npm test && npm run build` (`1` test file, `1` test; production build successful).
-- Constitution checklist re-reviewed: controllers remain HTTP-focused, services own business logic, arXiv throttling and duplicate-safe ingestion are tested, summary generation is cache-first, and SSE cleanup uses `req.on('close')`.
+- Backend validation passed: `npx vitest run --reporter=dot && npm run build` (`23` test files, `102` tests; TypeScript build successful).
+- Frontend validation passed: `npx vitest run --reporter=dot && npm run build` (`9` test files, `32` tests; production build successful).
+- Phase 6 hardening added summary-cache validity checks so blank summaries regenerate, plus full paper feed filters for keyword, topic, category, author, and publication date range.
+- Phase 7 hardening aligned `fetch.completed` SSE payloads with the contract, added frontend SSE hook coverage, and made SSE cleanup robust to failed writes/closed responses.
+- Phase 9 hardening added explicit frontend `ErrorBoundary` fallback coverage.
+- Constitution checklist re-reviewed: controllers remain HTTP-focused, services own business logic, arXiv throttling and duplicate-safe ingestion are tested, summary generation is cache-first, SSE cleanup uses `req.on('close')` with robust connection cleanup, and the frontend remains a decoupled TypeScript React SPA.
 
 ---
 
