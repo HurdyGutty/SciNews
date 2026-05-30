@@ -1,6 +1,7 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 
+import { useAuth } from '../hooks/useAuth';
 import { useSse, type SseEventEnvelope } from '../hooks/useSse';
 import { favoritePaper, unfavoritePaper } from '../services/favoriteApi';
 import * as paperApi from '../services/paperApi';
@@ -18,6 +19,7 @@ const initialFilters: PaperFilters = {
 };
 
 export function PapersPage() {
+    const { user } = useAuth();
     const { status: sseStatus, events: sseEvents, lastEvent, error: sseError } = useSse();
     const [papers, setPapers] = useState<Paper[]>([]);
     const [filters, setFilters] = useState<PaperFilters>(initialFilters);
@@ -27,6 +29,8 @@ export function PapersPage() {
     const [totalItems, setTotalItems] = useState(0);
     const [isLoading, setIsLoading] = useState(false);
     const [isMutating, setIsMutating] = useState(false);
+    const [isFetchingPapers, setIsFetchingPapers] = useState(false);
+    const [fetchStatus, setFetchStatus] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
 
     const loadPapers = useCallback(async () => {
@@ -87,6 +91,28 @@ export function PapersPage() {
         }
     }
 
+    async function handleManualFetch() {
+        setError(null);
+        setFetchStatus(null);
+        setIsFetchingPapers(true);
+        try {
+            const response = await paperApi.triggerPaperFetch(1);
+            const completed = response.results.filter((result) => result.status === 'completed');
+            const failed = response.results.filter((result) => result.status === 'failed');
+            const createdCount = completed.reduce((total, result) => total + result.createdCount, 0);
+            const fetchedCount = completed.reduce((total, result) => total + result.fetchedCount, 0);
+
+            setFetchStatus(
+                `Fetch finished for ${completed.length} topic(s): ${createdCount} new paper(s), ${fetchedCount} fetched${failed.length ? `, ${failed.length} failed` : ''}.`
+            );
+            await loadPapers();
+        } catch (fetchError) {
+            setError(fetchError instanceof Error ? fetchError.message : 'Unable to fetch papers. Admin access is required.');
+        } finally {
+            setIsFetchingPapers(false);
+        }
+    }
+
     return (
         <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 shadow-xl">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -94,9 +120,20 @@ export function PapersPage() {
                     <h2 className="text-2xl font-semibold">Papers</h2>
                     <p className="mt-2 text-sm text-slate-300">Browse stored arXiv papers, filter by keyword/category/author, and save favorites.</p>
                 </div>
-                <Link className="rounded-lg border border-slate-700 px-3 py-2 text-sm hover:border-cyan-400" to="/favorites">
-                    View favorites
-                </Link>
+                <div className="flex flex-wrap gap-2">
+                    {user?.role === 'ADMIN' ? (
+                        <button
+                            className="rounded-lg bg-cyan-400 px-3 py-2 text-sm font-semibold text-slate-950 disabled:cursor-not-allowed disabled:opacity-60"
+                            onClick={() => void handleManualFetch()}
+                            disabled={isFetchingPapers || isLoading}
+                        >
+                            {isFetchingPapers ? 'Fetching papers...' : 'Admin fetch papers'}
+                        </button>
+                    ) : null}
+                    <Link className="rounded-lg border border-slate-700 px-3 py-2 text-sm hover:border-cyan-400" to="/favorites">
+                        View favorites
+                    </Link>
+                </div>
             </div>
 
             <form className="mt-6 grid gap-3 md:grid-cols-6" onSubmit={handleSearch}>
@@ -164,6 +201,7 @@ export function PapersPage() {
             </section>
 
             {error ? <p className="mt-4 rounded-lg bg-red-950/70 p-3 text-sm text-red-200">{error}</p> : null}
+            {fetchStatus ? <p className="mt-4 rounded-lg bg-emerald-950/70 p-3 text-sm text-emerald-200">{fetchStatus}</p> : null}
             {isLoading ? <p className="mt-4 text-sm text-slate-400">Loading papers...</p> : null}
 
             <div className="mt-6 grid gap-4">

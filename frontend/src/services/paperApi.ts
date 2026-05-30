@@ -46,6 +46,25 @@ export type PaperSummaryResult = {
     cached: boolean;
 };
 
+export type FetchTopicResult = {
+    topicId: string;
+    status: 'completed';
+    fetchedCount: number;
+    createdCount: number;
+    deduplicatedCount: number;
+};
+
+export type FetchTopicFailure = {
+    topicId: string;
+    status: 'failed';
+    code: 'UPSTREAM_ERROR';
+    message: string;
+};
+
+export type ManualFetchResult = {
+    results: Array<FetchTopicResult | FetchTopicFailure>;
+};
+
 export function listPapers(query: PaperListQuery = {}): Promise<PaginatedPapers> {
     const params = toSearchParams(query);
     const suffix = params.toString() ? `?${params.toString()}` : '';
@@ -59,6 +78,10 @@ export function getPaperDetail(paperId: string): Promise<{ paper: Paper }> {
 
 export function summarizePaper(paperId: string): Promise<PaperSummaryResult> {
     return apiClient.post(`/papers/${encodeURIComponent(paperId)}/summary`);
+}
+
+export function triggerPaperFetch(maxResults = 1): Promise<ManualFetchResult> {
+    return apiClient.post(`/papers/fetch?maxResults=${encodeURIComponent(String(maxResults))}`);
 }
 
 function toSearchParams(query: PaperListQuery): URLSearchParams {

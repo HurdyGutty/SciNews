@@ -33,6 +33,8 @@ ARXIV_FETCH_MAX_RESULTS="25"
 
 If the implementation chooses HTTP-only session cookies instead of Bearer tokens, add the required session secret and cookie configuration variables during implementation.
 
+`ARXIV_FETCH_ENABLED="true"` starts the daily scheduler with the backend. Keep `ARXIV_FETCH_RUN_IMMEDIATELY="false"` during local development unless you intentionally want a fetch cycle every time the backend starts. Repeated startup fetches plus manual fetches can cause arXiv to return `429 Rate exceeded`.
+
 ## 2. Install Dependencies
 
 Using pnpm:
@@ -127,14 +129,18 @@ pnpm dev
 3. Call the current-user endpoint.
 4. Create a topic.
 5. Subscribe to the topic.
-6. Confirm the backend daily arXiv scheduler is enabled with `ARXIV_FETCH_ENABLED="true"` and `ARXIV_FETCH_INTERVAL_MS="86400000"`, or trigger a fetch manually for local smoke testing by logging in as the seeded admin user and calling `POST /api/papers/fetch?maxResults=1` with the returned Bearer token.
-7. Confirm papers are stored once by canonical arXiv ID.
-8. Open the paginated paper feed.
-9. Open a paper detail view.
-10. Request a paper summary twice and confirm the second request uses the cached summary.
-11. Favorite and unfavorite the paper.
-12. Open an SSE stream and verify typed events are received.
-13. Close the SSE client and confirm backend cleanup behavior.
+6. Confirm the backend daily arXiv scheduler is enabled with `ARXIV_FETCH_ENABLED="true"` and `ARXIV_FETCH_INTERVAL_MS="86400000"`.
+7. For local smoke testing, log in as the seeded admin user and open the frontend **Papers** page. Click **Admin fetch papers** to trigger `POST /api/papers/fetch?maxResults=1` with the current admin Bearer token.
+   - Alternative API-only path: call `POST /api/papers/fetch?maxResults=1` manually with `Authorization: Bearer <admin-token>`.
+   - Fetching only runs for topics that have at least one subscriber, so make sure at least one topic is subscribed/tracked first.
+   - If arXiv returns `429 Rate exceeded`, keep `ARXIV_FETCH_ENABLED="true"` if desired, but set `ARXIV_FETCH_RUN_IMMEDIATELY="false"`, restart the backend, wait a few minutes, and retry the admin button.
+8. Confirm papers are stored once by canonical arXiv ID.
+9. Open the paginated paper feed.
+10. Open a paper detail view.
+11. Request a paper summary twice and confirm the second request uses the cached summary.
+12. Favorite and unfavorite the paper.
+13. Open an SSE stream and verify typed events are received.
+14. Close the SSE client and confirm backend cleanup behavior.
 
 ## 7. Constitution Validation Checklist
 

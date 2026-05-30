@@ -8,6 +8,23 @@ import * as favoriteApi from '../services/favoriteApi';
 import * as paperApi from '../services/paperApi';
 import type { Paper } from '../services/paperApi';
 
+const authState = vi.hoisted(() => ({
+    user: {
+        id: 'user-1',
+        username: 'alice',
+        email: 'alice@example.com',
+        role: 'USER' as 'USER' | 'ADMIN',
+        createdAt: '2026-05-27T00:00:00.000Z',
+        updatedAt: '2026-05-27T00:00:00.000Z'
+    }
+}));
+
+vi.mock('../hooks/useAuth', () => ({
+    useAuth: () => ({
+        user: authState.user
+    })
+}));
+
 vi.mock('../hooks/useSse', () => ({
     useSse: () => ({
         status: 'idle',
@@ -18,7 +35,8 @@ vi.mock('../hooks/useSse', () => ({
 }));
 
 vi.mock('../services/paperApi', () => ({
-    listPapers: vi.fn()
+    listPapers: vi.fn(),
+    triggerPaperFetch: vi.fn()
 }));
 
 vi.mock('../services/favoriteApi', () => ({
@@ -60,6 +78,14 @@ function renderPage() {
 describe('PapersPage', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        authState.user = {
+            id: 'user-1',
+            username: 'alice',
+            email: 'alice@example.com',
+            role: 'USER',
+            createdAt: '2026-05-27T00:00:00.000Z',
+            updatedAt: '2026-05-27T00:00:00.000Z'
+        };
     });
 
     it('loads and renders papers', async () => {
@@ -120,5 +146,40 @@ describe('PapersPage', () => {
 
         await waitFor(() => expect(favoriteApi.favoritePaper).toHaveBeenCalledWith(paper.id));
         await waitFor(() => expect(paperApi.listPapers).toHaveBeenCalledTimes(2));
+    });
+
+    it('shows an admin fetch button for admins and refreshes after fetching', async () => {
+        const user = userEvent.setup();
+        authState.user = { ...authState.user, role: 'ADMIN' };
+        mockPaperList();
+        vi.mocked(paperApi.triggerPaperFetch).mockResolvedValue({
+            results: [
+                {
+                    topicId: 'topic-1',
+                    status: 'completed',
+                    fetchedCount: 1,
+                    createdCount: 1,
+                    deduplicatedCount: 0
+                }
+            ]
+        });
+
+        renderPage();
+        await screen.findByText('AI Agents for Science');
+
+        await user.click(screen.getByRole('button', { name: 'Admin fetch papers' }));
+
+        await waitFor(() => expect(paperApi.triggerPaperFetch).toHaveBeenCalledWith(1));
+        expect(await screen.findByText(/Fetch finished for 1 topic/)).toBeInTheDocument();
+        await waitFor(() => expect(paperApi.listPapers).toHaveBeenCalledTimes(2));
+    });
+
+    it('hides the admin fetch button for regular users', async () => {
+        mockPaperList();
+
+        renderPage();
+        await screen.findByText('AI Agents for Science');
+
+        expect(screen.queryByRole('button', { name: 'Admin fetch papers' })).not.toBeInTheDocument();
     });
 });
