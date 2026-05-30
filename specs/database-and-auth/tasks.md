@@ -226,7 +226,9 @@
 **Final validation notes (updated 2026-05-30)**:
 
 - Added admin-safe local fetch trigger: `POST /api/papers/fetch?maxResults=1`, protected by Bearer auth and `ADMIN` role.
+- Added frontend **Admin fetch papers** control on the Papers page for admin users; it calls the protected manual fetch endpoint, reports fetched/created/failed counts, and refreshes the paper feed.
 - Seed data now includes `admin@scinews.local` / `AdminPassword123!` for the local fetch smoke path.
+- Quickstart now documents that `ARXIV_FETCH_ENABLED="true"` starts the daily scheduler, `ARXIV_FETCH_RUN_IMMEDIATELY="false"` is recommended for local development, and arXiv `429 Rate exceeded` can occur after repeated startup/manual fetches.
 - Backend validation passed: `npx vitest run --reporter=dot && npm run build` (`23` test files, `102` tests; TypeScript build successful).
 - Frontend validation passed: `npx vitest run --reporter=dot && npm run build` (`9` test files, `32` tests; production build successful).
 - Phase 6 hardening added summary-cache validity checks so blank summaries regenerate, plus full paper feed filters for keyword, topic, category, author, and publication date range.
