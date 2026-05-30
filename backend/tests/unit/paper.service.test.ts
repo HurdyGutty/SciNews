@@ -84,6 +84,21 @@ describe('PaperService', () => {
         expect(mock.db.paper.findMany).toHaveBeenCalledWith(expect.objectContaining({ orderBy: { publishDate: 'desc' } }));
     });
 
+    it('uses database pagination and count when no author filter is present', async () => {
+        const result = await service.listPapers('user-1', {
+            page: 2,
+            pageSize: 1
+        });
+
+        expect(result).toMatchObject({ page: 2, pageSize: 1, totalItems: 2, totalPages: 2 });
+        expect(mock.db.paper.findMany).toHaveBeenCalledWith(expect.objectContaining({
+            orderBy: { publishDate: 'desc' },
+            skip: 1,
+            take: 1
+        }));
+        expect(mock.db.paper.count).toHaveBeenCalledWith({ where: {} });
+    });
+
     it('returns paper details and rejects missing papers', async () => {
         const detail = await service.getPaperDetail('user-1', '2401.12345');
 
@@ -100,6 +115,17 @@ describe('PaperService', () => {
         expect(result).toEqual({ paperId: '2401.12345', summary: 'Cached summary.', cached: true });
         expect(summarize).not.toHaveBeenCalled();
         expect(broadcast).not.toHaveBeenCalled();
+    });
+
+    it('regenerates blank cached summaries', async () => {
+        mock.papers[0].summary = '   ';
+
+        const result = await service.summarizePaper('2401.12345');
+
+        expect(result).toEqual({ paperId: '2401.12345', summary: 'Generated summary.', cached: false });
+        expect(summarize).toHaveBeenCalledWith({ paperId: '2401.12345', abstract: 'Agentic systems for scientific discovery.' });
+        expect(mock.db.paper.update).toHaveBeenCalledWith({ where: { id: '2401.12345' }, data: { summary: 'Generated summary.' } });
+        expect(broadcast).toHaveBeenCalledWith('paper.summarized', { paperId: '2401.12345', summaryAvailable: true });
     });
 
     it('generates, stores, and emits missing summaries', async () => {

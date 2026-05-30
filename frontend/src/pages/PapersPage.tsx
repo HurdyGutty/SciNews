@@ -6,12 +6,15 @@ import { favoritePaper, unfavoritePaper } from '../services/favoriteApi';
 import * as paperApi from '../services/paperApi';
 import type { Paper, PaperListQuery } from '../services/paperApi';
 
-type PaperFilters = Pick<PaperListQuery, 'keyword' | 'category' | 'author'>;
+type PaperFilters = Pick<PaperListQuery, 'keyword' | 'topicId' | 'category' | 'author' | 'publishedFrom' | 'publishedTo'>;
 
 const initialFilters: PaperFilters = {
     keyword: '',
+    topicId: '',
     category: '',
-    author: ''
+    author: '',
+    publishedFrom: '',
+    publishedTo: ''
 };
 
 export function PapersPage() {
@@ -34,8 +37,11 @@ export function PapersPage() {
                 page,
                 pageSize: 10,
                 keyword: appliedFilters.keyword,
+                topicId: appliedFilters.topicId,
                 category: appliedFilters.category,
-                author: appliedFilters.author
+                author: appliedFilters.author,
+                publishedFrom: appliedFilters.publishedFrom,
+                publishedTo: appliedFilters.publishedTo
             });
 
             setPapers(response.items);
@@ -93,12 +99,18 @@ export function PapersPage() {
                 </Link>
             </div>
 
-            <form className="mt-6 grid gap-3 md:grid-cols-4" onSubmit={handleSearch}>
+            <form className="mt-6 grid gap-3 md:grid-cols-6" onSubmit={handleSearch}>
                 <input
                     className="rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-slate-100"
                     value={filters.keyword}
                     onChange={(event) => setFilters((current) => ({ ...current, keyword: event.target.value }))}
                     placeholder="Search title or abstract"
+                />
+                <input
+                    className="rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-slate-100"
+                    value={filters.topicId}
+                    onChange={(event) => setFilters((current) => ({ ...current, topicId: event.target.value }))}
+                    placeholder="Topic ID"
                 />
                 <input
                     className="rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-slate-100"
@@ -111,6 +123,20 @@ export function PapersPage() {
                     value={filters.author}
                     onChange={(event) => setFilters((current) => ({ ...current, author: event.target.value }))}
                     placeholder="Author"
+                />
+                <input
+                    className="rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-slate-100"
+                    type="date"
+                    aria-label="Published from"
+                    value={filters.publishedFrom}
+                    onChange={(event) => setFilters((current) => ({ ...current, publishedFrom: event.target.value }))}
+                />
+                <input
+                    className="rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-slate-100"
+                    type="date"
+                    aria-label="Published to"
+                    value={filters.publishedTo}
+                    onChange={(event) => setFilters((current) => ({ ...current, publishedTo: event.target.value }))}
                 />
                 <button className="rounded-lg bg-cyan-400 px-4 py-2 font-semibold text-slate-950 disabled:cursor-not-allowed disabled:opacity-60" type="submit" disabled={isLoading}>
                     {isLoading ? 'Searching...' : 'Search'}

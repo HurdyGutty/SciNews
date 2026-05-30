@@ -165,19 +165,40 @@ export class PaperService {
             favoritedBy: { where: { userId } }
         } satisfies Prisma.PaperInclude;
 
-        const papers = await this.db.paper.findMany({
-            where,
-            include,
-            orderBy: { publishDate: 'desc' }
-        });
-        const filteredPapers = papers.filter((paper) => this.matchesAuthorFilter(paper, query.author));
-        const totalItems = filteredPapers.length;
-        const items = filteredPapers
-            .slice((page - 1) * pageSize, page * pageSize)
-            .map((paper) => this.toPaperDto(paper, { includeTimestamps: false }));
+        if (query.author) {
+            const papers = await this.db.paper.findMany({
+                where,
+                include,
+                orderBy: { publishDate: 'desc' }
+            });
+            const filteredPapers = papers.filter((paper) => this.matchesAuthorFilter(paper, query.author));
+            const totalItems = filteredPapers.length;
+            const items = filteredPapers
+                .slice((page - 1) * pageSize, page * pageSize)
+                .map((paper) => this.toPaperDto(paper, { includeTimestamps: false }));
+
+            return {
+                items,
+                page,
+                pageSize,
+                totalItems,
+                totalPages: Math.ceil(totalItems / pageSize)
+            };
+        }
+
+        const [papers, totalItems] = await Promise.all([
+            this.db.paper.findMany({
+                where,
+                include,
+                orderBy: { publishDate: 'desc' },
+                skip: (page - 1) * pageSize,
+                take: pageSize
+            }),
+            this.db.paper.count({ where })
+        ]);
 
         return {
-            items,
+            items: papers.map((paper) => this.toPaperDto(paper, { includeTimestamps: false })),
             page,
             pageSize,
             totalItems,
@@ -197,7 +218,7 @@ export class PaperService {
             throw new NotFoundError('Paper not found.');
         }
 
-        if (paper.summary) {
+        if (this.hasValidSummary(paper.summary)) {
             return { paperId: paper.id, summary: paper.summary, cached: true };
         }
 
@@ -240,6 +261,10 @@ export class PaperService {
 
         const normalizedAuthor = author.toLowerCase();
         return toStringArray(paper.authors).some((item) => item.toLowerCase().includes(normalizedAuthor));
+    }
+
+    private hasValidSummary(summary: string | null): summary is string {
+        return typeof summary === 'string' && summary.trim().length > 0;
     }
 
     private toPaperDto(
