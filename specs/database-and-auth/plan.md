@@ -14,7 +14,7 @@ Implement the database and authentication foundation for SciNews. The feature de
 
 **Language/Version**: TypeScript on Node.js LTS for backend; TypeScript for frontend
 
-**Primary Dependencies**: Express.js, Prisma ORM, Zod, bcrypt or equivalent password hashing, JWT or HTTP-only session support, arXiv API/XML parsing utilities, external LLM/summarization client abstraction, React, Vite, React Router, React Hook Form, Tailwind CSS
+**Primary Dependencies**: Express.js, Prisma ORM, Zod, bcrypt or equivalent password hashing, JWT or HTTP-only session support, arXiv API/XML parsing utilities, local Ollama summarization client abstraction with extractive fallback, React, Vite, React Router, React Hook Form, Tailwind CSS
 
 **Storage**: PostgreSQL via Prisma schema and migrations
 
@@ -26,9 +26,9 @@ Implement the database and authentication foundation for SciNews. The feature de
 
 **Performance Goals**: Paper feed must be paginated; summarization must return cached summaries without repeated external calls; automatic arXiv fetching runs once per day and must never exceed 1 request per 3 seconds; backend services must remain independently testable without launching the full HTTP server
 
-**Constraints**: Must follow MVC + Service separation; controllers must not contain business logic; frontend must not be rendered by Express views; automatic arXiv fetch scheduling must run daily without overlapping fetch cycles; arXiv calls must be serialized/throttled; paper ingestion must use deterministic arXiv ID and conflict-safe writes; SSE must clean up resources on `req.on('close')`; error boundaries must be explicit and graceful
+**Constraints**: Must follow MVC + Service separation; controllers must not contain business logic; frontend must not be rendered by Express views; automatic arXiv fetch scheduling must run daily without overlapping fetch cycles; arXiv calls must be serialized/throttled; paper ingestion must use deterministic arXiv ID and conflict-safe writes; summarization must remain cache-first and use the provider boundary for local Ollama or extractive fallback; SSE must clean up resources on `req.on('close')`; error boundaries must be explicit and graceful
 
-**Scale/Scope**: MVP supports multiple registered users, global topics, per-user topic subscriptions, shared paper storage, per-user favorites, paper feed/search/detail, summary caching, and SSE paper/fetch/summary notifications. Advanced recommendations, duplicate detection, trends, and scoring are planned as later user-story slices.
+**Scale/Scope**: The initial release supports multiple registered users, global topics, per-user topic subscriptions, shared paper storage, per-user favorites, paper feed/search/detail, summary caching, and SSE paper/fetch/summary notifications. Advanced recommendations, duplicate detection, trends, and scoring are planned as later user-story slices.
 
 ## Constitution Check
 
@@ -127,7 +127,7 @@ Research must resolve these decisions before final design artifacts:
 - Paper metadata shape: authors/categories as JSON/arrays initially or normalized tables later.
 - arXiv throttling design: queue/lock implementation that guarantees 1 request per 3 seconds.
 - Daily arXiv scheduler design: opt-in process-local interval that runs every 24 hours, prevents overlapping fetch cycles, and can be stopped during graceful shutdown.
-- Summarization provider boundary: interface that allows Vitest mocks and cache-first behavior.
+- Summarization provider boundary: interface that allows Vitest mocks, cache-first behavior, local Ollama as the default smart-summary provider, and an extractive fallback for offline development.
 - SSE event schema: event names and payloads for paper/fetch/summary updates.
 
 ## Phase 1: Design

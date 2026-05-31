@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
 import { InsightsPanel } from '../components/InsightsPanel';
@@ -13,10 +13,12 @@ export function PaperDetailPage() {
     const [paper, setPaper] = useState<Paper | null>(null);
     const [isLoading, setIsLoading] = useState(false);
     const [isMutating, setIsMutating] = useState(false);
+    const [isSummarizing, setIsSummarizing] = useState(false);
     const [summaryStatus, setSummaryStatus] = useState<string | null>(null);
     const [liveStatus, setLiveStatus] = useState<string | null>(null);
     const [insightRefreshKey, setInsightRefreshKey] = useState(0);
     const [error, setError] = useState<string | null>(null);
+    const autoSummaryRequestedForPaperId = useRef<string | null>(null);
 
     const loadPaper = useCallback(async () => {
         if (!paperId) {
@@ -39,6 +41,15 @@ export function PaperDetailPage() {
     useEffect(() => {
         void loadPaper();
     }, [loadPaper]);
+
+    useEffect(() => {
+        if (!paper || hasValidSummary(paper.summary) || autoSummaryRequestedForPaperId.current === paper.id) {
+            return;
+        }
+
+        autoSummaryRequestedForPaperId.current = paper.id;
+        void generateSummary({ source: 'auto' });
+    }, [paper]);
 
     useEffect(() => {
         if (!lastEvent) {
@@ -79,23 +90,28 @@ export function PaperDetailPage() {
         }
     }
 
-    async function handleSummarize() {
+    async function generateSummary(options: { source: 'auto' | 'manual' }) {
         if (!paper) {
             return;
         }
 
         setError(null);
-        setSummaryStatus(null);
-        setIsMutating(true);
+        setSummaryStatus(options.source === 'auto' ? 'Generating summary with local AI. Please wait...' : null);
+        setIsSummarizing(true);
         try {
             const result = await paperApi.summarizePaper(paper.id);
             setSummaryStatus(result.cached ? 'Loaded cached summary.' : 'Generated and cached a new summary.');
-            await loadPaper();
+            setPaper((current) => current && current.id === result.paperId ? { ...current, summary: result.summary } : current);
         } catch (summaryError) {
+            autoSummaryRequestedForPaperId.current = null;
             setError(summaryError instanceof Error ? summaryError.message : 'Unable to summarize paper.');
         } finally {
-            setIsMutating(false);
+            setIsSummarizing(false);
         }
+    }
+
+    async function handleSummarize() {
+        await generateSummary({ source: 'manual' });
     }
 
     if (isLoading) {
@@ -134,8 +150,8 @@ export function PaperDetailPage() {
                     <button className="rounded-lg border border-slate-700 px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-60" onClick={() => void handleFavoriteToggle()} disabled={isMutating}>
                         {paper.isFavorited ? 'Unfavorite' : 'Favorite'}
                     </button>
-                    <button className="rounded-lg bg-cyan-400 px-3 py-2 text-sm font-semibold text-slate-950 disabled:cursor-not-allowed disabled:opacity-60" onClick={() => void handleSummarize()} disabled={isMutating}>
-                        {paper.summary ? 'Refresh summary status' : 'Generate summary'}
+                    <button className="rounded-lg bg-cyan-400 px-3 py-2 text-sm font-semibold text-slate-950 disabled:cursor-not-allowed disabled:opacity-60" onClick={() => void handleSummarize()} disabled={isSummarizing}>
+                        {isSummarizing ? 'Generating summary...' : paper.summary ? 'Refresh summary status' : 'Retry summary'}
                     </button>
                 </div>
             </div>
@@ -173,7 +189,14 @@ export function PaperDetailPage() {
 
             <section className="mt-4 rounded-xl border border-slate-800 bg-slate-950/60 p-5">
                 <h3 className="text-lg font-semibold">Summary</h3>
-                <p className="mt-3 text-sm leading-6 text-slate-300">{paper.summary ?? 'No summary cached yet.'}</p>
+                {isSummarizing && !hasValidSummary(paper.summary) ? (
+                    <div className="mt-3 flex items-center gap-3 text-sm leading-6 text-slate-300" role="status">
+                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-cyan-300 border-t-transparent" aria-hidden="true" />
+                        <span>Generating summary with local AI. Please wait...</span>
+                    </div>
+                ) : (
+                    <p className="mt-3 text-sm leading-6 text-slate-300">{paper.summary ?? 'No summary cached yet.'}</p>
+                )}
             </section>
 
             <InsightsPanel paperId={paper.id} refreshKey={insightRefreshKey} />
@@ -190,4 +213,8 @@ export function PaperDetailPage() {
             </div>
         </article>
     );
+}
+
+function hasValidSummary(summary: string | null): summary is string {
+    return typeof summary === 'string' && summary.trim().length > 0;
 }

@@ -24,6 +24,18 @@ const arxivEnvSchema = z.object({
     ARXIV_RATE_LIMIT_MS: arxivRateLimitSchema.default(3000)
 });
 
+const ollamaTimeoutSchema = z.coerce
+    .number({ invalid_type_error: 'OLLAMA_TIMEOUT_MS must be a number.' })
+    .int('OLLAMA_TIMEOUT_MS must be an integer.')
+    .min(1000, 'OLLAMA_TIMEOUT_MS must be at least 1000.');
+
+const summarizationEnvSchema = z.object({
+    SUMMARIZATION_PROVIDER: z.enum(['extractive', 'ollama']).default('ollama'),
+    OLLAMA_BASE_URL: z.string().trim().url('OLLAMA_BASE_URL must be a valid URL.').default('http://localhost:11434'),
+    OLLAMA_MODEL: z.string().trim().min(1, 'OLLAMA_MODEL is required.').default('qwen2.5:1.5b'),
+    OLLAMA_TIMEOUT_MS: ollamaTimeoutSchema.default(30000)
+});
+
 const booleanFromEnv = z.preprocess(
     (value) => {
         if (value === undefined || value === '') {
@@ -60,7 +72,8 @@ const fetchSchedulerEnvSchema = z.object({
 const runtimeEnvSchema = z.object({
     JWT_SECRET: z.string().trim().min(1, 'JWT_SECRET is required.'),
     BCRYPT_COST: bcryptCostSchema.default(12),
-    ...arxivEnvSchema.shape
+    ...arxivEnvSchema.shape,
+    ...summarizationEnvSchema.shape
 });
 
 const startupEnvSchema = runtimeEnvSchema.extend({
@@ -71,6 +84,7 @@ const startupEnvSchema = runtimeEnvSchema.extend({
 export type RuntimeEnv = z.infer<typeof runtimeEnvSchema>;
 export type StartupEnv = z.infer<typeof startupEnvSchema>;
 export type ArxivEnv = z.infer<typeof arxivEnvSchema>;
+export type SummarizationEnv = z.infer<typeof summarizationEnvSchema>;
 export type FetchSchedulerEnv = z.infer<typeof fetchSchedulerEnvSchema>;
 
 export function getRuntimeEnv(env: NodeJS.ProcessEnv = process.env): RuntimeEnv {
@@ -83,6 +97,10 @@ export function getStartupEnv(env: NodeJS.ProcessEnv = process.env): StartupEnv 
 
 export function getArxivEnv(env: NodeJS.ProcessEnv = process.env): ArxivEnv {
     return arxivEnvSchema.parse(env);
+}
+
+export function getSummarizationEnv(env: NodeJS.ProcessEnv = process.env): SummarizationEnv {
+    return summarizationEnvSchema.parse(env);
 }
 
 export function getFetchSchedulerEnv(env: NodeJS.ProcessEnv = process.env): FetchSchedulerEnv {
