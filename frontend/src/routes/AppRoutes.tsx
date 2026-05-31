@@ -17,8 +17,9 @@ function AppLayout() {
             <header className="border-b border-slate-800 bg-slate-950/95">
                 <div className="mx-auto flex max-w-6xl flex-col gap-4 px-6 py-5 md:flex-row md:items-center md:justify-between">
                     <div>
-                        <Link className="text-3xl font-bold" to="/">
-                            SciNews
+                        <Link className="inline-flex items-center gap-3 text-3xl font-bold" to="/">
+                            <img alt="" aria-hidden="true" className="h-10 w-10 rounded-xl object-contain" src="/SciNews_logo.png" />
+                            <span>SciNews</span>
                         </Link>
                         <p className="mt-2 text-sm text-slate-300">Track topics, browse papers, and discover research insights.</p>
                     </div>
