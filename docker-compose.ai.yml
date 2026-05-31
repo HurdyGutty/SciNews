@@ -1,0 +1,30 @@
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: scinews-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama-data:/root/.ollama
+    restart: unless-stopped
+
+  ollama-pull:
+    image: ollama/ollama:latest
+    container_name: scinews-ollama-pull
+    depends_on:
+      - ollama
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      OLLAMA_MODEL: qwen2.5:1.5b
+    entrypoint: ["/bin/sh", "-c"]
+    command: >
+      "until ollama list >/dev/null 2>&1; do
+        echo 'Waiting for Ollama...';
+        sleep 2;
+      done;
+      ollama pull $$OLLAMA_MODEL;
+      echo 'Ollama model ready: '$$OLLAMA_MODEL"
+    restart: "no"
+
+volumes:
+  ollama-data:

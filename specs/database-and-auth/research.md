@@ -8,14 +8,14 @@
 
 ### 1. Authentication Transport
 
-**Decision**: Use short-lived JWT access tokens for the MVP, returned by `POST /api/auth/login`, with middleware validating `Authorization: Bearer <token>`.
+**Decision**: Use short-lived JWT access tokens for the initial release, returned by `POST /api/auth/login`, with middleware validating `Authorization: Bearer <token>`.
 
-**Rationale**: JWT bearer tokens are simple for a decoupled React SPA and Express API, avoid server-side session storage during the MVP, and are easy to test in contract/integration tests.
+**Rationale**: JWT bearer tokens are simple for a decoupled React SPA and Express API, avoid server-side session storage during the initial release, and are easy to test in contract/integration tests.
 
 **Alternatives considered**:
 
 - **HTTP-only session cookies**: Strong browser security posture, but requires CSRF protection and more cookie/session configuration.
-- **OAuth/SSO**: Out of scope for MVP because the project requires username/email/password authentication.
+- **OAuth/SSO**: Out of scope for the initial release because the project requires username/email/password authentication.
 
 ### 2. Password Hashing
 
@@ -26,7 +26,7 @@
 **Alternatives considered**:
 
 - **Plain SHA hashing**: Rejected because it is not suitable for password storage.
-- **Argon2**: Strong option, but bcrypt is simpler and sufficient for MVP unless later requirements demand Argon2.
+- **Argon2**: Strong option, but bcrypt is simpler and sufficient for the initial release unless later requirements demand Argon2.
 
 ### 3. Canonical arXiv Paper Identity
 
@@ -43,7 +43,7 @@
 
 **Decision**: Store `authors` as JSON and `categories` as a string array in the initial Prisma model.
 
-**Rationale**: This supports MVP feed/detail/search needs without over-normalizing before recommendation and analytics requirements are fully designed.
+**Rationale**: This supports initial feed/detail/search needs without over-normalizing before recommendation and analytics requirements are fully designed.
 
 **Alternatives considered**:
 
@@ -62,13 +62,15 @@
 
 ### 6. Summarization Provider Boundary
 
-**Decision**: Define a summarization service interface that accepts a paper abstract and returns a short summary. `paper.service.ts` must check the cached `Paper.summary` before calling this interface.
+**Decision**: Define a summarization service interface that accepts a paper abstract and returns a short summary. `paper.service.ts` must check the cached `Paper.summary` before calling this interface. The default local provider is Ollama, configured with `SUMMARIZATION_PROVIDER="ollama"`, `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, and `OLLAMA_TIMEOUT_MS`; an `extractive` provider remains available for offline development and deterministic fallback behavior.
 
-**Rationale**: Cache-first behavior reduces cost and latency, and the provider interface can be mocked in Vitest.
+**Rationale**: Cache-first behavior reduces model calls and latency, and the provider interface can be mocked in Vitest. Ollama keeps smart-summary generation local to the developer machine, avoids paid hosted LLM dependencies, and can be started independently with Docker. The extractive provider keeps summary flows testable when Docker or the model is unavailable.
 
 **Alternatives considered**:
 
 - **Direct LLM calls from controllers**: Rejected because it violates MVC + Service separation and harms testability.
+- **Hosted third-party LLM API as the default**: Rejected for the initial release because it introduces API keys, cost, rate limits, and network dependency into local development.
+- **Extractive-only summaries**: Retained as a fallback, but rejected as the default because it is less useful than a model-generated concise summary.
 
 ### 7. SSE Event Schema
 

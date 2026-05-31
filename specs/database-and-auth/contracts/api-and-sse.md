@@ -12,12 +12,13 @@ This document defines the Phase 1 contract artifact for the Database & Authentic
 
 The contract follows the constitution constraints:
 
-- Authentication uses JWT Bearer access tokens for MVP.
+- Authentication uses JWT Bearer access tokens for the initial release.
 - Controllers handle HTTP mechanics only; business rules live in services.
 - Protected endpoints reject unauthenticated requests.
 - Input validation happens before persistence or business operations.
 - arXiv integration remains isolated behind services, runs automatically once per day when enabled, prevents overlapping fetch cycles, and is throttled to 1 request per 3 seconds.
 - Summary generation is cache-first.
+- Local smart summaries use Ollama by default, with an extractive fallback provider available for offline development.
 - SSE handlers must clean up resources on `req.on('close')`.
 
 ## Global Conventions
@@ -802,8 +803,14 @@ type SummarizeResult = {
 Rules:
 
 - `paper.service.ts` checks `Paper.summary` before invoking the provider.
-- Provider failures are converted to client-safe API errors.
+- Provider selection is controlled by `SUMMARIZATION_PROVIDER`, which supports `ollama` and `extractive`; `ollama` is the default.
+- The Ollama provider calls `POST {OLLAMA_BASE_URL}/api/generate` with `stream: false`, the configured `OLLAMA_MODEL`, and a prompt requiring two concise sentences without invented details.
+- The default Ollama configuration is `OLLAMA_BASE_URL="http://localhost:11434"`, `OLLAMA_MODEL="qwen2.5:1.5b"`, and `OLLAMA_TIMEOUT_MS="30000"`.
+- Ollama generation uses low-temperature, short-output settings (`temperature: 0.2`, `num_predict: 180`) to keep summaries concise.
+- Empty abstracts, empty Ollama responses, non-OK Ollama responses, connection failures, and timeouts are converted to client-safe API errors.
+- The extractive provider is deterministic and returns the first sentence, or a short trimmed slice when no sentence boundary exists.
 - The provider interface must be mockable in Vitest.
+- The backend performs a best-effort summarization warm-up on startup; warm-up failure is logged but does not stop the API server.
 
 ## Contract Test Checklist
 

@@ -53,7 +53,7 @@
 
 ---
 
-## Phase 3: User Story 1 - Register, log in, and access a protected account (Priority: P1) 🎯 MVP
+## Phase 3: User Story 1 - Register, log in, and access a protected account (Priority: P1) 🎯 Core release
 
 **Goal**: Visitors can register an account and receive an authenticated session, log in later using email and password, and retrieve a safe authenticated profile.
 
@@ -189,7 +189,7 @@
 
 ## Phase 8: User Story 6 - Use advanced discovery insights (Priority: P6)
 
-**Goal**: Add optional advanced discovery capabilities without blocking MVP flows.
+**Goal**: Add optional advanced discovery capabilities without blocking core product flows.
 
 **Independent Test**: With papers and topics seeded, request derived insights and verify related papers, duplicate candidates, topic trends, or must-read scoring are returned.
 
@@ -206,7 +206,7 @@
 - [x] T077 [US6] Add optional insight endpoints in `backend/src/controllers/insight.controller.ts` and `backend/src/routes/insight.routes.ts`
 - [x] T078 [P] [US6] Add optional frontend insight displays in `frontend/src/components/InsightsPanel.tsx`
 
-**Checkpoint**: US6 is available as a later/bonus slice and does not block MVP completion.
+**Checkpoint**: US6 is available as a later/bonus slice and does not block core product completion.
 
 ---
 
@@ -234,6 +234,9 @@
 - Phase 6 hardening added summary-cache validity checks so blank summaries regenerate, plus full paper feed filters for keyword, topic, category, author, and publication date range.
 - Phase 7 hardening aligned `fetch.completed` SSE payloads with the contract, added frontend SSE hook coverage, and made SSE cleanup robust to failed writes/closed responses.
 - Phase 9 hardening added explicit frontend `ErrorBoundary` fallback coverage.
+- Local AI summarization now defaults to Ollama using `qwen2.5:1.5b` from `docker-compose.ai.yml`; `AI_DOCKER_SETUP.md` documents startup, health checks, cache-first summary behavior, provider warm-up, troubleshooting, and the `extractive` offline fallback.
+- Summarization service behavior was rechecked on 2026-05-31: Ollama calls non-streaming `/api/generate`, trims non-empty responses, maps empty/failed/timeout upstream results to `UPSTREAM_ERROR`, keeps cache-first paper summaries, and performs best-effort backend startup warm-up without blocking server startup.
+- Targeted backend validation passed on 2026-05-31: `npx vitest run tests/unit/summarization.service.test.ts tests/unit/paper.service.test.ts --reporter=dot` (`2` test files, `12` tests).
 - Constitution checklist re-reviewed: controllers remain HTTP-focused, services own business logic, arXiv throttling and duplicate-safe ingestion are tested, summary generation is cache-first, SSE cleanup uses `req.on('close')` with robust connection cleanup, and the frontend remains a decoupled TypeScript React SPA.
 
 ---
@@ -244,12 +247,12 @@
 
 - **Phase 1: Setup** has no dependencies.
 - **Phase 2: Foundational** depends on Setup and blocks all user stories.
-- **Phase 3: US1** depends on Foundation and is the MVP authentication slice.
+- **Phase 3: US1** depends on Foundation and is the core authentication slice.
 - **Phase 4: US2** depends on Foundation and integrates with US1 auth, but remains independently testable with authenticated requests.
 - **Phase 5: US3** depends on Foundation and can use seeded topics if US2 is incomplete, but full workflow benefits from US2.
 - **Phase 6: US4** depends on Foundation and seeded/stored papers from US3 or fixtures.
 - **Phase 7: US5** depends on Foundation and integrates with US3/US4 event emitters.
-- **Phase 8: US6** depends on stored paper/topic data and should be treated as optional post-MVP.
+- **Phase 8: US6** depends on stored paper/topic data and should be treated as optional after the core product flows.
 - **Phase 9: Polish** depends on all desired stories being complete.
 
 ### User Story Dependencies
@@ -259,7 +262,7 @@
 - **US3 (P3)**: Start after Foundation; can use test fixtures for topics.
 - **US4 (P4)**: Start after Foundation; can use test fixtures for papers.
 - **US5 (P5)**: Start after Foundation; most valuable after US3/US4 publish events.
-- **US6 (P6)**: Start after MVP stories; optional advanced slice.
+- **US6 (P6)**: Start after core product stories; optional advanced slice.
 
 ### Within Each User Story
 
@@ -281,7 +284,7 @@
 
 ## Implementation Strategy
 
-### MVP First
+### Core Release First
 
 1. Complete Phase 1 and Phase 2.
 2. Complete US1 authentication.
@@ -293,7 +296,7 @@
 2. Add US3 arXiv fetch/storage and validate deduplication/throttling.
 3. Add US4 feed/search/detail/summary/favorites and validate user-facing paper flows.
 4. Add US5 SSE updates and validate disconnect cleanup.
-5. Add US6 only after MVP functionality is stable.
+5. Add US6 only after core product functionality is stable.
 
 ### Quality Gates
 

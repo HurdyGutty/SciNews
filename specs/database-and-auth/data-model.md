@@ -210,14 +210,14 @@ Represents a real-time event streamed to authenticated clients.
 
 **Lifecycle Rules**:
 
-- SSE connections are not persisted as database rows for MVP.
+- SSE connections are not persisted as database rows for the initial release.
 - Server handlers must clean up active timers, event listeners, emitters, and connection resources on `req.on('close')`.
 
 ---
 
 ### Recommendation/Analytics Result
 
-Represents post-MVP derived data for advanced capabilities.
+Represents derived data for advanced capabilities planned after the core product flows.
 
 **Examples**:
 
@@ -229,7 +229,7 @@ Represents post-MVP derived data for advanced capabilities.
 **Rules**:
 
 - These outputs may be computed from papers, topics, authors, categories, favorites, and publication dates.
-- These capabilities do not block MVP delivery.
+- These capabilities do not block delivery of the core product flows.
 
 ## Relationship Summary
 
@@ -258,5 +258,5 @@ SSE connection: opened -> events streamed -> closed/cleaned up
 ## Prisma Mapping Notes
 
 - `User`, `Topic`, `Paper`, `UserTopic`, `PaperTopic`, and `Favorite` map directly to Prisma models in `plan.md`.
-- `SSE Event` is a contract/runtime concept and is not persisted for MVP.
+- `SSE Event` is a contract/runtime concept and is not persisted for the initial release.
 - `Recommendation/Analytics Result` is a derived concept and can be materialized later if advanced features require persistence.

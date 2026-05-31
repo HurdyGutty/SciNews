@@ -73,7 +73,7 @@ An authenticated user browses a feed of stored papers, searches or filters them,
 1. **Given** stored papers exist, **When** a user opens the feed, **Then** the system returns a paginated list of paper metadata.
 2. **Given** a user enters a keyword, topic, category, author, or date filter, **When** they search, **Then** the system returns matching papers or an empty result set without treating no matches as an error.
 3. **Given** a paper has no generated summary, **When** the user requests its summary, **Then** the system generates a summary from the abstract, saves it, and returns it.
-4. **Given** a paper already has a generated summary, **When** the user requests its summary again, **Then** the system returns the cached summary without calling the external summarization provider.
+4. **Given** a paper already has a generated summary, **When** the user requests its summary again, **Then** the system returns the cached summary without calling the configured summarization provider again.
 5. **Given** an authenticated user and an existing paper, **When** the user favorites or unfavorites it, **Then** the favorite state changes only for that user and duplicate favorite records are not created.
 
 ---
@@ -98,7 +98,7 @@ An authenticated user keeps the web application open and receives real-time upda
 
 An authenticated user receives related-paper recommendations, duplicate or near-duplicate warnings, topic trend insights, and must-read scoring.
 
-**Why this priority**: These are advanced bonus capabilities and should not block the MVP authentication, topic, paper, summary, feed, favorite, and SSE flows.
+**Why this priority**: These are advanced bonus capabilities and should not block the core authentication, topic, paper, summary, feed, favorite, and SSE flows.
 
 **Independent Test**: After papers and topics exist, request recommendations or analytics and verify the system exposes related papers, duplicate candidates, topic trends, or scoring results.
 
@@ -121,7 +121,7 @@ An authenticated user receives related-paper recommendations, duplicate or near-
 - How does the system behave when arXiv is unavailable, returns invalid XML, or returns no papers?
 - What happens when scheduled fetch jobs overlap or trigger concurrently?
 - How does the system handle a paper with missing optional metadata such as PDF link or categories?
-- What happens when the summarization provider fails, times out, or returns an unusable response?
+- What happens when the configured summarization provider fails, times out, or returns an unusable response?
 - How does the system ensure cached summaries are returned without unnecessary external model calls?
 - What happens when a user favorites the same paper repeatedly or unfavorites a paper that is not currently favorited?
 - How does the system clean up SSE resources when a browser tab closes or network connection drops?
@@ -152,7 +152,7 @@ An authenticated user receives related-paper recommendations, duplicate or near-
 - **FR-019**: System MUST support searching and filtering papers by keyword, topic/category, author, and publication date where data is available.
 - **FR-020**: System MUST provide a paper detail view containing title, abstract, authors, publication date, source link, and summary when available.
 - **FR-021**: System MUST generate a short smart summary from a paper abstract when a valid summary is missing.
-- **FR-022**: System MUST return an existing valid summary without calling the external summarization provider again.
+- **FR-022**: System MUST return an existing valid summary without calling the configured summarization provider again.
 - **FR-023**: Users MUST be able to favorite and unfavorite papers.
 - **FR-024**: System MUST prevent duplicate favorite records for the same user and paper.
 - **FR-025**: System MUST cascade cleanup favorite and subscription records when their parent user, topic, or paper is deleted, while preserving papers when topics are deleted.
@@ -183,7 +183,7 @@ An authenticated user receives related-paper recommendations, duplicate or near-
 - **SC-004**: A daily automatic fetch cycle stores arXiv paper metadata using deterministic arXiv IDs and does not create duplicate paper records for overlapping search results.
 - **SC-005**: arXiv requests are never executed more frequently than one request every three seconds by the application fetch routine.
 - **SC-006**: A user can browse a paginated paper feed, filter/search it, and open a detail view containing required metadata.
-- **SC-007**: A missing paper summary is generated once and subsequent summary reads use the cached value without another external model request.
+- **SC-007**: A missing paper summary is generated once and subsequent summary reads use the cached value without another configured-provider request.
 - **SC-008**: A user can favorite and unfavorite a paper repeatedly without duplicate favorite records or cross-user data leakage.
 - **SC-009**: An SSE subscriber receives typed paper or fetch events, and disconnecting the client cleans up server-side resources.
 - **SC-010**: Core backend business rules are testable through service-level tests without requiring Express request/response objects.
@@ -193,7 +193,8 @@ An authenticated user receives related-paper recommendations, duplicate or near-
 - The application is a web system with a decoupled React SPA frontend and Express TypeScript backend.
 - PostgreSQL is the durable data store and Prisma is the ORM for schema migrations and type-safe data access.
 - Authentication will use JWT access tokens or HTTP-only session cookies; the exact transport can be finalized during implementation planning without changing user-visible behavior.
-- arXiv is the primary external paper source for MVP.
+- arXiv is the primary external paper source for the initial release.
 - Smart summaries are generated from abstracts, not full PDFs, unless a later feature expands the scope.
-- The external summarization provider may be unavailable or rate-limited, so cached summaries and graceful failures are required.
-- Advanced recommendations, duplicate detection, topic trends, notifications beyond SSE, and must-read scoring are bonus capabilities and do not block MVP stories.
+- Local Ollama is the default smart-summary provider, with an extractive fallback available for offline development.
+- The configured summarization provider may be unavailable, slow, or return unusable output, so cached summaries and graceful failures are required.
+- Advanced recommendations, duplicate detection, topic trends, notifications beyond SSE, and must-read scoring are bonus capabilities and do not block the core product stories.
