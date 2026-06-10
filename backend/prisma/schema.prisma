@@ -13,6 +13,11 @@ enum UserRole {
   ADMIN
 }
 
+enum TopicVisibility {
+  CURATED
+  USER_PRIVATE
+}
+
 model User {
   id           String     @id @default(uuid())
   username     String     @unique
@@ -23,22 +28,53 @@ model User {
   updatedAt    DateTime   @updatedAt
 
   topics       UserTopic[]
+  ownedTopics  Topic[]
   favorites    Favorite[]
 
   @@map("users")
 }
 
 model Topic {
-  id             String       @id @default(uuid())
-  name           String
-  normalizedName String       @unique
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
+  id              String          @id @default(uuid())
+  name            String
+  normalizedName  String
+  query           String
+  visibility      TopicVisibility @default(USER_PRIVATE)
+  createdByUserId String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
 
-  users          UserTopic[]
-  papers         PaperTopic[]
+  createdByUser   User?           @relation(fields: [createdByUserId], references: [id], onDelete: Cascade)
+  users           UserTopic[]
+  categories      TopicCategory[]
+  papers          PaperTopic[]
 
+  @@unique([normalizedName, visibility, createdByUserId])
+  @@index([visibility])
+  @@index([createdByUserId])
   @@map("topics")
+}
+
+model ArxivCategory {
+  code      String          @id
+  label     String
+  group     String?
+  topics    TopicCategory[]
+
+  @@map("arxiv_categories")
+}
+
+model TopicCategory {
+  topicId      String
+  categoryCode String
+  createdAt    DateTime @default(now())
+
+  topic         Topic          @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  category      ArxivCategory  @relation(fields: [categoryCode], references: [code], onDelete: Restrict)
+
+  @@id([topicId, categoryCode])
+  @@index([categoryCode])
+  @@map("topic_categories")
 }
 
 model Paper {

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 
+import { arxivCategoryRouter } from './arxiv-category.routes.js';
 import { authRouter } from './auth.routes.js';
 import { favoriteRouter } from './favorite.routes.js';
 import { insightRouter } from './insight.routes.js';
@@ -14,6 +15,7 @@ apiRouter.get('/health', (_req, res) => {
 });
 
 apiRouter.use('/auth', authRouter);
+apiRouter.use('/arxiv-categories', arxivCategoryRouter);
 apiRouter.use('/topics', topicRouter);
 apiRouter.use('/papers', paperRouter);
 apiRouter.use('/favorites', favoriteRouter);

@@ -86,7 +86,9 @@ The seed command runs `backend/prisma/seed.ts` and creates deterministic local s
 
 - demo user: `demo@scinews.local` / `Password123!`
 - admin user for local fetch smoke tests: `admin@scinews.local` / `AdminPassword123!`
-- topics for machine learning, natural language processing, and computer vision
+- allowed arXiv categories such as `cs.AI`, `cs.LG`, `cs.CL`, `cs.CV`, and `stat.ML`
+- curated topics for machine learning, natural language processing, and computer vision, each linked to appropriate arXiv category filters
+- optional demo private tracking topics owned by the demo user
 - sample papers linked to those topics
 - one demo favorite
 
@@ -106,9 +108,14 @@ Expected coverage:
 - Password hashing behavior
 - Login success/failure behavior
 - Auth middleware protection
-- Topic creation and subscription idempotency
+- Allowed arXiv category listing
+- Private tracking topic creation with selected category filters
+- Curated topic admin-only mutation rules
+- Topic ownership checks and subscription idempotency
 - arXiv request throttling
+- Category-aware tracked-topic fetch query construction
 - Paper upsert/deduplication by canonical arXiv ID
+- Paper category parsing from arXiv metadata
 - Summary cache-first behavior
 - Favorite/unfavorite idempotency
 - SSE disconnect cleanup with `req.on('close')`
@@ -159,20 +166,25 @@ pnpm dev
 1. Register a new user.
 2. Log in and save the returned token/session.
 3. Call the current-user endpoint.
-4. Create a topic.
-5. Subscribe to the topic.
-6. Confirm the backend daily arXiv scheduler is enabled with `ARXIV_FETCH_ENABLED="true"` and `ARXIV_FETCH_INTERVAL_MS="86400000"`.
-7. For local smoke testing, log in as the seeded admin user and open the frontend **Papers** page. Click **Admin fetch papers** to trigger `POST /api/papers/fetch?maxResults=1` with the current admin Bearer token.
+4. Call `GET /api/arxiv-categories` or open the frontend topic form and confirm selectable arXiv categories are available, such as `cs.AI`, `cs.LG`, `cs.CL`, and `cs.CV`.
+5. Create a private tracking topic with a display name, query, and at least one category filter, for example `AI Agents` with query `AI agents` and categories `cs.AI` + `cs.LG`.
+6. Confirm the private topic is automatically tracked, appears in the tracked-topic list, can be unsubscribed/resubscribed idempotently, and cannot create duplicate `UserTopic` records.
+7. Confirm normal users can subscribe/unsubscribe to curated topics but cannot edit or delete curated topics.
+8. Log in as the seeded admin user and confirm admins can create/update/delete curated topics with selected arXiv category filters.
+9. Confirm the backend daily arXiv scheduler is enabled with `ARXIV_FETCH_ENABLED="true"` and `ARXIV_FETCH_INTERVAL_MS="86400000"`.
+10. For local smoke testing, log in as the seeded admin user and open the frontend **Papers** page. Click **Admin fetch papers** to trigger `POST /api/papers/fetch?maxResults=1` with the current admin Bearer token.
    - Alternative API-only path: call `POST /api/papers/fetch?maxResults=1` manually with `Authorization: Bearer <admin-token>`.
-   - Fetching only runs for topics that have at least one subscriber, so make sure at least one topic is subscribed/tracked first.
+   - Fetching only runs for topics that have at least one subscriber, so make sure at least one curated or private topic is subscribed/tracked first.
+   - Fetching should use the topic query plus selected category filters, for example `all:"AI agents" AND (cat:cs.AI OR cat:cs.LG)`.
    - If arXiv returns `429 Rate exceeded`, keep `ARXIV_FETCH_ENABLED="true"` if desired, but set `ARXIV_FETCH_RUN_IMMEDIATELY="false"`, restart the backend, wait a few minutes, and retry the admin button.
-8. Confirm papers are stored once by canonical arXiv ID.
-9. Open the paginated paper feed.
-10. Open a paper detail view.
-11. Request a paper summary twice and confirm the first request generates a concise Ollama summary with `cached: false`, while the second request returns the saved summary with `cached: true` and does not call Ollama again.
-12. Favorite and unfavorite the paper.
-13. Open an SSE stream and verify typed events are received.
-14. Close the SSE client and confirm backend cleanup behavior.
+11. Confirm papers are stored once by canonical arXiv ID.
+12. Confirm fetched papers store actual arXiv categories in `Paper.categories`; these may overlap with, but are distinct from, the selected topic category filters.
+13. Open the paginated paper feed.
+14. Open a paper detail view.
+15. Request a paper summary twice and confirm the first request generates a concise Ollama summary with `cached: false`, while the second request returns the saved summary with `cached: true` and does not call Ollama again.
+16. Favorite and unfavorite the paper.
+17. Open an SSE stream and verify typed events are received.
+18. Close the SSE client and confirm backend cleanup behavior.
 
 ## 8. Constitution Validation Checklist
 
@@ -182,6 +194,7 @@ pnpm dev
 - Backend is Express + TypeScript.
 - Database is PostgreSQL through Prisma.
 - arXiv fetching is isolated, scheduled once per day when enabled, non-overlapping, and throttled to 1 request per 3 seconds.
+- Tracking topics use seeded/configured arXiv category filters before fetching; paper categories are parsed and stored from arXiv metadata after fetching.
 - Paper ingestion is duplicate-safe by arXiv ID.
 - Summarization is cache-first, provider-backed by local Ollama by default, and can use the extractive fallback provider for development without Ollama.
 - SSE uses `req.on('close')` cleanup.

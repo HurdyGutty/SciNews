@@ -8,7 +8,7 @@
 
 ## Summary
 
-Implement the database and authentication foundation for SciNews. The feature delivers secure registration/login, protected user access, user-managed tracking topics, arXiv paper metadata storage with duplicate prevention, cache-first abstract summarization, paper feed/search/detail support, favorites, and SSE updates. The technical approach uses a TypeScript Express backend with strict MVC + Service separation, PostgreSQL with Prisma, a decoupled React TypeScript SPA frontend, and Vitest-based test-first validation.
+Implement the database and authentication foundation for SciNews. The feature delivers secure registration/login, protected user access, category-aware research tracking topics, arXiv paper metadata storage with duplicate prevention, cache-first abstract summarization, paper feed/search/detail support, favorites, and SSE updates. The technical approach uses a TypeScript Express backend with strict MVC + Service separation, PostgreSQL with Prisma, a decoupled React TypeScript SPA frontend, and Vitest-based test-first validation.
 
 ## Technical Context
 
@@ -28,13 +28,13 @@ Implement the database and authentication foundation for SciNews. The feature de
 
 **Constraints**: Must follow MVC + Service separation; controllers must not contain business logic; frontend must not be rendered by Express views; automatic arXiv fetch scheduling must run daily without overlapping fetch cycles; arXiv calls must be serialized/throttled; paper ingestion must use deterministic arXiv ID and conflict-safe writes; summarization must remain cache-first and use the provider boundary for local Ollama or extractive fallback; SSE must clean up resources on `req.on('close')`; error boundaries must be explicit and graceful
 
-**Scale/Scope**: The initial release supports multiple registered users, global topics, per-user topic subscriptions, shared paper storage, per-user favorites, paper feed/search/detail, summary caching, and SSE paper/fetch/summary notifications. Advanced recommendations, duplicate detection, trends, and scoring are planned as later user-story slices.
+**Scale/Scope**: The initial release supports multiple registered users, curated global topics, user-private tracking topics, selected arXiv category filters, per-user topic subscriptions, shared paper storage with actual arXiv categories, per-user favorites, paper feed/search/detail, summary caching, and SSE paper/fetch/summary notifications. Advanced recommendations, duplicate detection, trends, and scoring are planned as later user-story slices.
 
 ## Constitution Check
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
-- **I. Core Functional Requirements**: PASS — plan covers authentication, topic management, automatic arXiv fetching, metadata storage, abstract summarization, feed/search/detail, favorites, SSE notifications, and advanced capabilities.
+- **I. Core Functional Requirements**: PASS — plan covers authentication, category-aware topic/query tracking, automatic arXiv fetching, metadata storage, abstract summarization, feed/search/detail, favorites, SSE notifications, and advanced capabilities.
 - **II. Layered Architecture & Separation of Concerns**: PASS — backend structure separates routes/controllers, services, models/Prisma, middleware, and validators. Controllers remain HTTP-only; services own business rules.
 - **III. Frontend Tech Stack**: PASS — frontend is a decoupled React TypeScript Vite SPA using React Router, React Hook Form, and Tailwind CSS.
 - **IV. Backend Tech Stack**: PASS — backend uses Express.js with TypeScript, PostgreSQL, and Prisma ORM.
@@ -123,6 +123,7 @@ Research must resolve these decisions before final design artifacts:
 
 - Authentication transport: JWT bearer token vs HTTP-only session cookie.
 - Password hashing configuration: bcrypt or equivalent settings.
+- arXiv category taxonomy strategy: seeded/configured category list for topic filters vs dynamically discovering categories.
 - Canonical arXiv ID format: whether version suffixes are stripped for deduplication.
 - Paper metadata shape: authors/categories as JSON/arrays initially or normalized tables later.
 - arXiv throttling design: queue/lock implementation that guarantees 1 request per 3 seconds.
@@ -134,7 +135,7 @@ Research must resolve these decisions before final design artifacts:
 
 Design outputs to create after Phase 0:
 
-- `data-model.md`: User, Topic, UserTopic, Paper, PaperTopic, Favorite, SSE Event, and advanced analytics entities.
+- `data-model.md`: User, Topic, ArxivCategory, TopicCategory, UserTopic, Paper, PaperTopic, Favorite, SSE Event, and advanced analytics entities.
 - `contracts/`: REST and SSE contracts for auth, topics, papers, favorites, and real-time events.
 - `quickstart.md`: local setup, database migration, test, and development commands.
 
@@ -174,19 +175,58 @@ model User {
   @@map("users")
 }
 
-/// Global topics tracked by users
+enum TopicVisibility {
+  CURATED
+  USER_PRIVATE
+}
+
+/// Research tracking definitions. Curated topics are shared/admin-managed;
+/// user-private topics are owned by one user and may be edited only by that owner.
 model Topic {
   id             String       @id @default(uuid())
   name           String
-  normalizedName String       @unique
+  normalizedName String
+  query          String
+  visibility     TopicVisibility
+  createdByUserId String?
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
   // Relations
+  createdBy      User?        @relation(fields: [createdByUserId], references: [id], onDelete: Cascade)
   users          UserTopic[]
+  categories     TopicCategory[]
   papers         PaperTopic[]
 
+  @@index([visibility])
+  @@index([createdByUserId])
+  @@unique([visibility, normalizedName])
+  @@unique([createdByUserId, normalizedName])
   @@map("topics")
+}
+
+/// Known arXiv category taxonomy available as selectable topic filters.
+model ArxivCategory {
+  code      String          @id
+  label     String
+  group     String?
+  topics    TopicCategory[]
+
+  @@map("arxiv_categories")
+}
+
+/// Join table connecting tracking topics to selected arXiv category filters.
+model TopicCategory {
+  topicId      String
+  categoryCode String
+  createdAt    DateTime       @default(now())
+
+  topic         Topic          @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  category      ArxivCategory  @relation(fields: [categoryCode], references: [code], onDelete: Restrict)
+
+  @@id([topicId, categoryCode])
+  @@index([categoryCode])
+  @@map("topic_categories")
 }
 
 /// Paper entity storing metadata and generated summary.
@@ -265,10 +305,12 @@ model Favorite {
 | `POST` | `/api/auth/register` | Create account | No |
 | `POST` | `/api/auth/login` | Authenticate user | No |
 | `GET` | `/api/auth/me` | Return current user | Yes |
-| `GET` | `/api/topics` | List topics/subscriptions | Yes |
-| `POST` | `/api/topics` | Create topic | Yes |
-| `PATCH` | `/api/topics/:topicId` | Update topic | Yes |
-| `DELETE` | `/api/topics/:topicId` | Delete topic | Yes |
+| `GET` | `/api/arxiv-categories` | List allowed arXiv category filters | Yes |
+| `GET` | `/api/topics` | List curated and owned private topics/subscriptions | Yes |
+| `POST` | `/api/topics` | Create private tracking topic | Yes |
+| `POST` | `/api/topics/curated` | Create curated topic | Admin |
+| `PATCH` | `/api/topics/:topicId` | Update owned private or admin-managed curated topic | Yes/Admin by ownership |
+| `DELETE` | `/api/topics/:topicId` | Delete owned private or admin-managed curated topic | Yes/Admin by ownership |
 | `POST` | `/api/topics/:topicId/subscribe` | Subscribe | Yes |
 | `DELETE` | `/api/topics/:topicId/subscribe` | Unsubscribe | Yes |
 | `GET` | `/api/papers` | Paginated paper feed/search | Yes |
@@ -287,7 +329,7 @@ Expected task phases:
 1. Setup shared TypeScript backend/frontend project structure.
 2. Foundational Prisma, environment, middleware, validation, error handling, and test infrastructure.
 3. US1 authentication vertical slice.
-4. US2 topic tracking vertical slice.
+4. US2 category-aware topic/query tracking vertical slice.
 5. US3 arXiv fetch and paper storage vertical slice.
 6. US4 feed/search/detail, summary caching, and favorites vertical slice.
 7. US5 SSE event delivery and cleanup vertical slice.

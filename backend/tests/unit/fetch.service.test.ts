@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { FetchService } from '../../src/services/fetch.service.js';
 
 const topics = [
-    { id: 'topic-1', name: 'AI' },
-    { id: 'topic-2', name: 'Robotics' }
+    { id: 'topic-1', name: 'AI', categories: [] },
+    { id: 'topic-2', name: 'Robotics', categories: [] }
 ];
 
 function createService() {

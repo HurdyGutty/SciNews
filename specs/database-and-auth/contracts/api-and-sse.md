@@ -106,11 +106,36 @@ Common error codes:
 ```json
 {
   "id": "topic_123",
-  "name": "Machine Learning",
-  "normalizedName": "machine learning",
+  "name": "AI Agents",
+  "normalizedName": "ai agents",
+  "query": "AI agents",
+  "visibility": "USER_PRIVATE",
+  "createdByUserId": "usr_123",
+  "categories": [
+    {
+      "code": "cs.AI",
+      "label": "Artificial Intelligence",
+      "group": "Computer Science"
+    },
+    {
+      "code": "cs.LG",
+      "label": "Machine Learning",
+      "group": "Computer Science"
+    }
+  ],
   "isSubscribed": true,
   "createdAt": "2026-05-27T00:00:00.000Z",
   "updatedAt": "2026-05-27T00:00:00.000Z"
+}
+```
+
+#### ArxivCategory
+
+```json
+{
+  "code": "cs.AI",
+  "label": "Artificial Intelligence",
+  "group": "Computer Science"
 }
 ```
 
@@ -277,14 +302,41 @@ GET /api/auth/me
 
 ---
 
-## Topic Contracts
+## Topic and arXiv Category Contracts
 
-All topic endpoints require authentication.
+All topic endpoints require authentication. Category listing also requires authentication so the frontend can show selectable arXiv category filters only inside protected workflows.
+
+### List Allowed arXiv Categories
+
+```http
+GET /api/arxiv-categories
+```
+
+Returns the seeded/configured arXiv category taxonomy that users may select as filters for tracking topics. This endpoint does not fetch papers and does not dynamically download the taxonomy before every request.
+
+**Success `200 OK`**:
+
+```json
+{
+  "categories": [
+    {
+      "code": "cs.AI",
+      "label": "Artificial Intelligence",
+      "group": "Computer Science"
+    },
+    {
+      "code": "cs.LG",
+      "label": "Machine Learning",
+      "group": "Computer Science"
+    }
+  ]
+}
+```
 
 ### List Topics
 
 ```http
-GET /api/topics?subscribedOnly=false
+GET /api/topics?subscribedOnly=false&visibility=USER_PRIVATE
 ```
 
 **Query Parameters**:
@@ -292,6 +344,7 @@ GET /api/topics?subscribedOnly=false
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `subscribedOnly` | boolean | No | When `true`, return only topics subscribed by the current user |
+| `visibility` | enum | No | Optional filter: `CURATED` or `USER_PRIVATE` |
 
 **Success `200 OK`**:
 
@@ -300,8 +353,18 @@ GET /api/topics?subscribedOnly=false
   "topics": [
     {
       "id": "topic_123",
-      "name": "Machine Learning",
-      "normalizedName": "machine learning",
+      "name": "AI Agents",
+      "normalizedName": "ai agents",
+      "query": "AI agents",
+      "visibility": "USER_PRIVATE",
+      "createdByUserId": "usr_123",
+      "categories": [
+        {
+          "code": "cs.AI",
+          "label": "Artificial Intelligence",
+          "group": "Computer Science"
+        }
+      ],
       "isSubscribed": true,
       "createdAt": "2026-05-27T00:00:00.000Z",
       "updatedAt": "2026-05-27T00:00:00.000Z"
@@ -310,24 +373,32 @@ GET /api/topics?subscribedOnly=false
 }
 ```
 
-### Create Topic
+### Create Private Tracking Topic
 
 ```http
 POST /api/topics
 ```
 
+**Auth**: Required
+
+Creates a user-private tracking topic for the current user. Private topics are normally subscribed automatically on creation because the user is creating them to track papers.
+
 **Request Body**:
 
 ```json
 {
-  "name": "Machine Learning"
+  "name": "AI Agents",
+  "query": "AI agents",
+  "categoryCodes": ["cs.AI", "cs.LG"]
 }
 ```
 
 **Validation**:
 
 - `name`: required, trimmed, non-empty.
-- `normalizedName`: derived by the service and unique.
+- `query`: optional if the implementation derives it from `name`; otherwise trimmed and non-empty.
+- `categoryCodes`: required, non-empty list of allowed arXiv category codes unless broad query-only topics are explicitly enabled.
+- `normalizedName`: derived by the service and unique for the current user's private topics.
 
 **Success `201 Created`**:
 
@@ -335,8 +406,73 @@ POST /api/topics
 {
   "topic": {
     "id": "topic_123",
+    "name": "AI Agents",
+    "normalizedName": "ai agents",
+    "query": "AI agents",
+    "visibility": "USER_PRIVATE",
+    "createdByUserId": "usr_123",
+    "categories": [
+      {
+        "code": "cs.AI",
+        "label": "Artificial Intelligence",
+        "group": "Computer Science"
+      },
+      {
+        "code": "cs.LG",
+        "label": "Machine Learning",
+        "group": "Computer Science"
+      }
+    ],
+    "isSubscribed": true,
+    "createdAt": "2026-05-27T00:00:00.000Z",
+    "updatedAt": "2026-05-27T00:00:00.000Z"
+  }
+}
+```
+
+**Errors**:
+
+- `400 VALIDATION_ERROR` for invalid name, query, missing categories, or unknown category codes.
+- `409 CONFLICT` if the current user already has a private topic with the same normalized name.
+
+### Create Curated Topic
+
+```http
+POST /api/topics/curated
+```
+
+**Auth**: Required admin role
+
+Creates a shared curated topic that normal users may subscribe to but cannot edit or delete.
+
+**Request Body**:
+
+```json
+{
+  "name": "Machine Learning",
+  "query": "machine learning",
+  "categoryCodes": ["cs.LG", "stat.ML"]
+}
+```
+
+**Success `201 Created`**:
+
+```json
+{
+  "topic": {
+    "id": "topic_curated_ml",
     "name": "Machine Learning",
     "normalizedName": "machine learning",
+    "query": "machine learning",
+    "visibility": "CURATED",
+    "createdByUserId": null,
+    "categories": [
+      {
+        "code": "cs.LG",
+        "label": "Machine Learning",
+        "group": "Computer Science"
+      }
+    ],
     "isSubscribed": false,
     "createdAt": "2026-05-27T00:00:00.000Z",
     "updatedAt": "2026-05-27T00:00:00.000Z"
@@ -346,8 +482,9 @@ POST /api/topics
 
 **Errors**:
 
-- `400 VALIDATION_ERROR` for invalid name.
-- `409 CONFLICT` if the normalized topic already exists and the endpoint is implemented as strict create.
+- `400 VALIDATION_ERROR` for invalid name, query, missing categories, or unknown category codes.
+- `403 FORBIDDEN` if the authenticated user is not an admin.
+- `409 CONFLICT` if another curated topic already uses the normalized name.
 
 ### Update Topic
 
@@ -359,9 +496,13 @@ PATCH /api/topics/:topicId
 
 ```json
 {
-  "name": "AI Agents"
+  "name": "AI Agents",
+  "query": "AI agents",
+  "categoryCodes": ["cs.AI", "cs.LG"]
 }
 ```
+
+Normal users may update only topics with `visibility: USER_PRIVATE` and `createdByUserId` equal to their user id. Admins may update curated topics.
 
 **Success `200 OK`**:
 
@@ -371,6 +512,16 @@ PATCH /api/topics/:topicId
     "id": "topic_123",
     "name": "AI Agents",
     "normalizedName": "ai agents",
+    "query": "AI agents",
+    "visibility": "USER_PRIVATE",
+    "createdByUserId": "usr_123",
+    "categories": [
+      {
+        "code": "cs.AI",
+        "label": "Artificial Intelligence",
+        "group": "Computer Science"
+      }
+    ],
     "isSubscribed": true,
     "createdAt": "2026-05-27T00:00:00.000Z",
     "updatedAt": "2026-05-27T01:00:00.000Z"
@@ -381,6 +532,7 @@ PATCH /api/topics/:topicId
 **Errors**:
 
 - `400 VALIDATION_ERROR` for invalid name.
+- `403 FORBIDDEN` if a normal user attempts to update a curated topic or another user's private topic.
 - `404 NOT_FOUND` if the topic does not exist.
 - `409 CONFLICT` if another topic already uses the normalized name.
 
@@ -392,10 +544,11 @@ DELETE /api/topics/:topicId
 
 **Success `204 No Content`**
 
-Deleting a topic removes `UserTopic` and `PaperTopic` rows but must preserve stored `Paper` records.
+Normal users may delete only their own private topics. Admins may delete curated topics. Deleting a topic removes `UserTopic`, `TopicCategory`, and `PaperTopic` rows but must preserve stored `Paper` records.
 
 **Errors**:
 
+- `403 FORBIDDEN` if a normal user attempts to delete a curated topic or another user's private topic.
 - `404 NOT_FOUND` if the topic does not exist.
 
 ### Subscribe to Topic
@@ -415,8 +568,11 @@ POST /api/topics/:topicId/subscribe
 
 Subscribing repeatedly is idempotent and must not create duplicate `UserTopic` records.
 
+Users may subscribe to curated topics and to their own private topics. Private topics are normally subscribed automatically when created, but this endpoint can be used to resume tracking after unsubscribing.
+
 **Errors**:
 
+- `403 FORBIDDEN` if a user attempts to subscribe to another user's private topic.
 - `404 NOT_FOUND` if the topic does not exist.
 
 ### Unsubscribe from Topic
@@ -436,8 +592,11 @@ DELETE /api/topics/:topicId/subscribe
 
 Unsubscribing when not subscribed is safe and idempotent.
 
+Unsubscribing changes active tracking state but does not delete the topic itself.
+
 **Errors**:
 
+- `403 FORBIDDEN` if a user attempts to unsubscribe from another user's private topic.
 - `404 NOT_FOUND` if the topic does not exist.
 
 ---

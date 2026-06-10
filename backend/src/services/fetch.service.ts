@@ -1,7 +1,20 @@
+import type { Prisma } from '@prisma/client';
+
 import { prisma, type PrismaDatabase } from '../models/prisma.js';
 import { arxivService, type ArxivService } from './arxiv.service.js';
 import { paperService, type PaperService } from './paper.service.js';
 import { sseService, type SseService } from './sse.service.js';
+
+const trackedTopicSelect = {
+    id: true,
+    name: true,
+    categories: {
+        select: { categoryCode: true },
+        orderBy: { categoryCode: 'asc' }
+    }
+} satisfies Prisma.TopicSelect;
+
+type TrackedTopic = Prisma.TopicGetPayload<{ select: typeof trackedTopicSelect }>;
 
 export type FetchTopicResult = {
     topicId: string;
@@ -29,19 +42,20 @@ export class FetchService {
     ) { }
 
     async fetchForTrackedTopics(maxResults?: number): Promise<FetchTrackedTopicResult[]> {
-        const topics = await this.db.topic.findMany({
+        const topics: TrackedTopic[] = await this.db.topic.findMany({
             where: {
                 users: {
                     some: {}
                 }
             },
+            select: trackedTopicSelect,
             orderBy: { name: 'asc' }
         });
 
         const results: FetchTrackedTopicResult[] = [];
         for (const topic of topics) {
             try {
-                results.push(await this.fetchForTopic(topic.id, topic.name, maxResults));
+                results.push(await this.fetchForTopic(topic.id, buildArxivTopicQuery(topic.name, topic.categories.map((category) => category.categoryCode)), maxResults));
             } catch (error) {
                 results.push(this.toFetchFailure(topic.id, error));
             }
@@ -97,6 +111,17 @@ export class FetchService {
             message: error instanceof Error ? error.message : 'Unable to fetch papers from arXiv.'
         };
     }
+}
+
+export function buildArxivTopicQuery(query: string, categoryCodes: string[] = []): string {
+    const normalizedQuery = query.trim().replace(/\s+/g, ' ');
+    const uniqueCategoryCodes = [...new Set(categoryCodes.map((code) => code.trim()).filter(Boolean))];
+
+    if (uniqueCategoryCodes.length === 0) {
+        return normalizedQuery;
+    }
+
+    return `${normalizedQuery} AND (${uniqueCategoryCodes.map((categoryCode) => `cat:${categoryCode}`).join(' OR ')})`;
 }
 
 export const fetchService = new FetchService();
