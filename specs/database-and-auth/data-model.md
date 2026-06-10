@@ -178,7 +178,7 @@ Represents a shared scientific paper fetched from arXiv. Paper records are store
 | `abstract` | Text | Yes | Original arXiv abstract |
 | `authors` | JSON | Yes | Array of author names from arXiv metadata |
 | `categories` | String[] | No | Actual arXiv categories returned by the source for this paper |
-| `publishDate` | DateTime | Yes | Paper publication date |
+| `publishDate` | DateTime | Yes | arXiv publication date from Atom `<published>` |
 | `sourceLink` | String | Yes | arXiv source link |
 | `pdfLink` | String | No | Optional PDF link |
 | `summary` | Text | No | Cached generated summary |
@@ -195,6 +195,7 @@ Represents a shared scientific paper fetched from arXiv. Paper records are store
 - `id` must be canonicalized before persistence.
 - Paper ingestion must use upsert or equivalent conflict-safe behavior.
 - Duplicate arXiv IDs must not create duplicate rows.
+- `publishDate` represents arXiv Atom `<published>`. Application `updatedAt` represents the local database update timestamp. arXiv Atom `<updated>` is not currently stored as a separate paper field.
 - `categories` are fetched and stored from arXiv paper metadata after retrieval; they are not the same as a topic's selected `TopicCategory` filters, although they may overlap.
 - `summary` is nullable until summarization succeeds.
 - If `summary` already exists, the summarization provider must not be called again for the same paper unless a future explicit refresh feature is added.
@@ -298,6 +299,10 @@ Represents derived data for advanced capabilities planned after the core product
 **Rules**:
 
 - These outputs may be computed from papers, topics, authors, categories, favorites, and publication dates.
+- Related-paper recommendations are derived from shared tracked topics, arXiv categories, authors, title-token overlap, and abstract-token overlap.
+- Duplicate candidates use weighted Jaccard similarity over title tokens, abstract tokens, and arXiv category sets.
+- Topic trend statistics count papers per tracked topic, optionally constrained by `publishDate`.
+- Must-read scores combine recency from `publishDate`, favorite count, cached-summary availability, and associated tracked-topic count.
 - These capabilities do not block delivery of the core product flows.
 
 ## Relationship Summary

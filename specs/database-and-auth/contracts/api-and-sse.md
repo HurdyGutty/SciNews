@@ -621,13 +621,15 @@ GET /api/papers?page=1&pageSize=20&keyword=agent&topicId=topic_123&category=cs.A
 | `topicId` | string | No | Filter by associated topic within the authenticated user's tracked-topic scope |
 | `category` | string | No | Filter by arXiv category |
 | `author` | string | No | Filter by author name |
-| `publishedFrom` | date | No | Inclusive date lower bound |
-| `publishedTo` | date | No | Inclusive date upper bound |
+| `publishedFrom` | date | No | Inclusive arXiv publication-date lower bound |
+| `publishedTo` | date | No | Inclusive arXiv publication-date upper bound |
 
 **Behavior**:
 
 - The default list returns only papers associated with topics the authenticated user currently tracks through `UserTopic`.
 - Search and filter parameters are applied after the tracked-topic scope is enforced; they must not expand results to untracked topics.
+- `publishDate` is sourced from arXiv Atom `<published>`. The application database `updatedAt` timestamp and arXiv Atom `<updated>` are separate concepts; arXiv `<updated>` is not currently stored as a separate paper field.
+- The frontend **New** feed tab is implemented client-side by calling this list endpoint with `publishedFrom` and `publishedTo` set to today/yesterday while preserving the user's other search filters.
 - If `topicId` is provided but the authenticated user does not track that topic, return `200 OK` with an empty `items` array instead of revealing whether the topic exists.
 - If the authenticated user tracks no topics, return `200 OK` with an empty paginated result.
 
@@ -810,6 +812,151 @@ GET /api/favorites?page=1&pageSize=20
   "totalPages": 1
 }
 ```
+
+---
+
+## Insight Contracts
+
+All insight endpoints require authentication. Insight results are derived from stored papers that are visible through the authenticated user's tracked-topic scope and do not create persistent database rows.
+
+### Related Papers
+
+```http
+GET /api/insights/papers/:paperId/related?limit=5
+```
+
+**Query Parameters**:
+
+| Name | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `limit` | integer | No | Defaults to service behavior; maximum `20` |
+
+**Success `200 OK`**:
+
+```json
+{
+  "related": [
+    {
+      "paperId": "2401.67890",
+      "title": "Related Paper Title",
+      "score": 12.5,
+      "reasons": ["shared_topic", "shared_category", "shared_title_terms"]
+    }
+  ]
+}
+```
+
+**Scoring**:
+
+- Shared topic: `+4` per shared topic.
+- Shared arXiv category: `+3` per shared category.
+- Shared author: `+5` per shared author.
+- Shared title token: `+1` per overlapping non-stopword title token.
+- Shared abstract token: `+0.5` per overlapping non-stopword abstract token.
+
+Only candidates with a score greater than `0` are returned, sorted by score descending and then title ascending.
+
+### Topic Trends
+
+```http
+GET /api/insights/topics/trends?since=2026-05-01T00:00:00.000Z
+```
+
+**Query Parameters**:
+
+| Name | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `since` | date | No | Count only papers with `publishDate >= since` |
+
+**Success `200 OK`**:
+
+```json
+{
+  "trends": [
+    {
+      "topicId": "topic_123",
+      "topicName": "Machine Learning",
+      "paperCount": 7
+    }
+  ]
+}
+```
+
+Results are sorted by `paperCount` descending and then topic name ascending.
+
+### Must-Read Papers
+
+```http
+GET /api/insights/papers/must-read?limit=5
+```
+
+**Query Parameters**:
+
+| Name | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `limit` | integer | No | Defaults to service behavior; maximum `50` |
+
+**Success `200 OK`**:
+
+```json
+{
+  "items": [
+    {
+      "paperId": "2401.12345",
+      "title": "Example Paper Title",
+      "score": 28.25
+    }
+  ]
+}
+```
+
+**Scoring**:
+
+```text
+score = recencyScore + favoriteScore + summaryScore + topicScore
+```
+
+- `recencyScore = max(0, 30 - ageDays)` where `ageDays` is based on arXiv `publishDate`.
+- `favoriteScore = favoriteCount * 5`.
+- `summaryScore = 3` when a cached summary exists, otherwise `0`.
+- `topicScore = number of associated tracked topics`.
+
+Scores are rounded to 2 decimals, sorted descending, and then title ascending.
+
+### Duplicate Candidates
+
+```http
+GET /api/insights/papers/duplicates?threshold=0.6
+```
+
+**Query Parameters**:
+
+| Name | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `threshold` | number | No | Similarity threshold from `0` to `1`; defaults to service behavior |
+
+**Success `200 OK`**:
+
+```json
+{
+  "candidates": [
+    {
+      "leftPaperId": "2401.12345",
+      "rightPaperId": "2401.67890",
+      "score": 0.72,
+      "reasons": ["similar_title", "shared_category"]
+    }
+  ]
+}
+```
+
+**Scoring**:
+
+```text
+score = titleSimilarity * 0.6 + abstractSimilarity * 0.25 + categorySimilarity * 0.15
+```
+
+Each component uses Jaccard similarity over title tokens, abstract tokens, or arXiv category sets. Candidates at or above the threshold are returned sorted by score descending.
 
 ---
 

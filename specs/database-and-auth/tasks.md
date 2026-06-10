@@ -241,6 +241,7 @@
 - Summarization service behavior was rechecked on 2026-05-31: Ollama calls non-streaming `/api/generate`, trims non-empty responses, maps empty/failed/timeout upstream results to `UPSTREAM_ERROR`, keeps cache-first paper summaries, and performs best-effort backend startup warm-up without blocking server startup.
 - Targeted backend validation passed on 2026-05-31: `npx vitest run tests/unit/summarization.service.test.ts tests/unit/paper.service.test.ts --reporter=dot` (`2` test files, `12` tests).
 - Constitution checklist re-reviewed: controllers remain HTTP-focused, services own business logic, arXiv throttling and duplicate-safe ingestion are tested, summary generation is cache-first, SSE cleanup uses `req.on('close')` with robust connection cleanup, and the frontend remains a decoupled TypeScript React SPA.
+- Papers page UI was updated on 2026-06-10: paper cards display visible arXiv source URLs under the authors/publication-date line, cached summaries are labeled `AI summary`, and the **Real-time updates** panel includes **All** and **New** feed tabs. **New** filters by arXiv `publishDate` for today/yesterday while preserving the existing keyword/topic/category/author search filters.
 
 ---
 

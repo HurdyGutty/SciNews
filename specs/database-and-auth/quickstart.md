@@ -180,8 +180,12 @@ pnpm dev
 11. Confirm papers are stored once by canonical arXiv ID.
 12. Confirm fetched papers store actual arXiv categories in `Paper.categories`; these may overlap with, but are distinct from, the selected topic category filters.
 13. Open the paginated paper feed as the currently logged-in user and confirm it shows only papers associated with that user's tracked topics.
+    - Confirm each paper card shows the title, authors, publication date, a visible `arXiv: https://arxiv.org/abs/...` source link, categories/topics, and an `AI summary` label when a cached summary is present.
+    - Confirm the **Real-time updates** panel shows the SSE status and includes **All** and **New** feed tabs.
+    - Confirm **All** shows the normal tracked-topic feed and **New** shows papers whose arXiv `publishDate` is today or yesterday.
 14. Unsubscribe from one tracked topic or log in as a different user that does not track the same topic, then confirm the paper feed no longer shows papers that are only associated with the untracked topic.
 15. Apply keyword, topic, category, author, and date filters and confirm the results remain limited to the authenticated user's tracked-topic paper scope.
+    - Repeat the search/filter check on both **All** and **New** tabs. The **New** tab should apply the same search filters plus the today/yesterday publication-date window.
 16. Open a paper detail view for a paper in the user's tracked-topic scope.
 17. Request a paper summary twice and confirm the first request generates a concise Ollama summary with `cached: false`, while the second request returns the saved summary with `cached: true` and does not call Ollama again.
 18. Favorite and unfavorite the paper.
