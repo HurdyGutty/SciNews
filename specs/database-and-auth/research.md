@@ -28,7 +28,19 @@
 - **Plain SHA hashing**: Rejected because it is not suitable for password storage.
 - **Argon2**: Strong option, but bcrypt is simpler and sufficient for the initial release unless later requirements demand Argon2.
 
-### 3. Canonical arXiv Paper Identity
+### 3. arXiv Category Taxonomy for Topic Filters
+
+**Decision**: Store a seeded/configured list of allowed arXiv categories for users and admins to select as filters on tracking topics. Do not dynamically download the arXiv taxonomy before every topic or fetch operation. Continue storing actual paper categories from arXiv paper metadata after papers are fetched.
+
+**Rationale**: arXiv categories such as `cs.AI`, `cs.LG`, `cs.CL`, `cs.CV`, and `stat.ML` are stable enough to seed as reference data for the initial release. A known category list keeps user-created tracking topics inside the research-paper domain, improves fetch query precision, and gives the frontend a deterministic set of selectable category tags. Paper-level categories still need to be parsed from arXiv responses because they describe the actual returned paper metadata and may differ from or expand beyond the selected topic filters.
+
+**Alternatives considered**:
+
+- **Let users enter arbitrary topics without category filters**: Flexible, but too broad for SciNews and can lead to off-domain queries such as betting tips or market manipulation content.
+- **Dynamically fetch the category taxonomy from arXiv at runtime**: More automatic, but unnecessary for a stable taxonomy and adds startup/network dependency.
+- **Treat topic filters and paper categories as the same field**: Rejected because topic filters are pre-fetch query constraints, while paper categories are post-fetch source metadata.
+
+### 4. Canonical arXiv Paper Identity
 
 **Decision**: Store papers by canonical arXiv ID as the primary key. Normalize arXiv identifiers consistently before persistence; version suffix handling must be implemented in `arxiv.service.ts`.
 
@@ -39,17 +51,17 @@
 - **Generated UUID paper IDs only**: Rejected because duplicate detection would require a separate uniqueness rule.
 - **Source link uniqueness only**: Rejected because links can vary by format/version.
 
-### 4. Authors and Categories Storage
+### 5. Authors and Categories Storage
 
-**Decision**: Store `authors` as JSON and `categories` as a string array in the initial Prisma model.
+**Decision**: Store paper `authors` as JSON and paper `categories` as a string array in the initial Prisma model. Store selectable tracking-topic category filters separately through `ArxivCategory` and `TopicCategory`.
 
-**Rationale**: This supports initial feed/detail/search needs without over-normalizing before recommendation and analytics requirements are fully designed.
+**Rationale**: This supports initial feed/detail/search needs without over-normalizing paper metadata before recommendation and analytics requirements are fully designed. Separating `TopicCategory` from `Paper.categories` preserves the distinction between pre-fetch user/admin-selected filters and post-fetch arXiv metadata.
 
 **Alternatives considered**:
 
 - **Normalize authors/categories into separate tables immediately**: More queryable for analytics but adds complexity before advanced discovery is implemented.
 
-### 5. arXiv Throttling Design
+### 6. arXiv Throttling Design
 
 **Decision**: Implement a service-level serialized queue/lock in `arxiv.service.ts` that enforces at most one outbound arXiv request every three seconds.
 
@@ -60,7 +72,7 @@
 - **Controller-level throttling**: Rejected because scheduled jobs and internal services could bypass it.
 - **No throttling**: Rejected by constitution.
 
-### 6. Summarization Provider Boundary
+### 7. Summarization Provider Boundary
 
 **Decision**: Define a summarization service interface that accepts a paper abstract and returns a short summary. `paper.service.ts` must check the cached `Paper.summary` before calling this interface. The default local provider is Ollama, configured with `SUMMARIZATION_PROVIDER="ollama"`, `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, and `OLLAMA_TIMEOUT_MS`; an `extractive` provider remains available for offline development and deterministic fallback behavior.
 
@@ -72,7 +84,7 @@
 - **Hosted third-party LLM API as the default**: Rejected for the initial release because it introduces API keys, cost, rate limits, and network dependency into local development.
 - **Extractive-only summaries**: Retained as a fallback, but rejected as the default because it is less useful than a model-generated concise summary.
 
-### 7. SSE Event Schema
+### 8. SSE Event Schema
 
 **Decision**: Use typed SSE events with JSON payloads. Initial event names:
 
@@ -95,5 +107,6 @@ All research decisions preserve the current constitution:
 - React SPA remains decoupled from Express.
 - TypeScript, Express, PostgreSQL, Prisma, and Vitest remain the default stack.
 - arXiv calls are isolated and throttled.
+- Tracking topics use seeded/configured arXiv category filters to keep fetch queries domain-aligned while paper categories remain parsed source metadata.
 - Summarization is cache-first.
 - SSE cleanup remains mandatory.

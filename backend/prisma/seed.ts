@@ -18,10 +18,35 @@ const adminUser = {
     password: 'AdminPassword123!'
 };
 
+const seedArxivCategories = [
+    { code: 'cs.AI', label: 'Artificial Intelligence', group: 'Computer Science' },
+    { code: 'cs.LG', label: 'Machine Learning', group: 'Computer Science' },
+    { code: 'cs.CL', label: 'Computation and Language', group: 'Computer Science' },
+    { code: 'cs.CV', label: 'Computer Vision and Pattern Recognition', group: 'Computer Science' },
+    { code: 'cs.IR', label: 'Information Retrieval', group: 'Computer Science' },
+    { code: 'cs.DL', label: 'Digital Libraries', group: 'Computer Science' },
+    { code: 'stat.ML', label: 'Machine Learning', group: 'Statistics' }
+];
+
 const seedTopics = [
-    { name: 'Machine Learning', normalizedName: 'machine-learning' },
-    { name: 'Natural Language Processing', normalizedName: 'natural-language-processing' },
-    { name: 'Computer Vision', normalizedName: 'computer-vision' }
+    {
+        name: 'Machine Learning',
+        normalizedName: 'machine learning',
+        query: 'machine learning',
+        categoryCodes: ['cs.LG', 'stat.ML']
+    },
+    {
+        name: 'Natural Language Processing',
+        normalizedName: 'natural language processing',
+        query: 'natural language processing',
+        categoryCodes: ['cs.CL']
+    },
+    {
+        name: 'Computer Vision',
+        normalizedName: 'computer vision',
+        query: 'computer vision',
+        categoryCodes: ['cs.CV', 'cs.AI']
+    }
 ];
 
 const seedPapers = [
@@ -36,7 +61,7 @@ const seedPapers = [
         sourceLink: 'https://arxiv.org/abs/2401.00001',
         pdfLink: 'https://arxiv.org/pdf/2401.00001',
         summary: 'A sample seeded paper about transformer-based scientific recommendation.',
-        topicNormalizedName: 'machine-learning',
+        topicNormalizedName: 'machine learning',
         query: 'machine learning recommendation'
     },
     {
@@ -50,7 +75,7 @@ const seedPapers = [
         sourceLink: 'https://arxiv.org/abs/2402.00002',
         pdfLink: 'https://arxiv.org/pdf/2402.00002',
         summary: 'A sample seeded paper about cache-first abstract summarization.',
-        topicNormalizedName: 'natural-language-processing',
+        topicNormalizedName: 'natural language processing',
         query: 'natural language processing summarization'
     },
     {
@@ -64,7 +89,7 @@ const seedPapers = [
         sourceLink: 'https://arxiv.org/abs/2403.00003',
         pdfLink: 'https://arxiv.org/pdf/2403.00003',
         summary: null,
-        topicNormalizedName: 'computer-vision',
+        topicNormalizedName: 'computer vision',
         query: 'computer vision scientific figures'
     }
 ];
@@ -90,14 +115,57 @@ async function main(): Promise<void> {
         }
     });
 
-    const topics = await Promise.all(
-        seedTopics.map((topic) =>
-            prisma.topic.upsert({
-                where: { normalizedName: topic.normalizedName },
-                update: { name: topic.name },
-                create: topic
+    await Promise.all(
+        seedArxivCategories.map((category) =>
+            prisma.arxivCategory.upsert({
+                where: { code: category.code },
+                update: { label: category.label, group: category.group },
+                create: category
             })
         )
+    );
+
+    const topics = await Promise.all(
+        seedTopics.map(async (topic) => {
+            const existingTopic = await prisma.topic.findFirst({
+                where: {
+                    normalizedName: topic.normalizedName,
+                    visibility: 'CURATED',
+                    createdByUserId: null
+                }
+            });
+
+            const persistedTopic = existingTopic
+                ? await prisma.topic.update({
+                    where: { id: existingTopic.id },
+                    data: {
+                        name: topic.name,
+                        query: topic.query,
+                        visibility: 'CURATED',
+                        createdByUserId: null
+                    }
+                })
+                : await prisma.topic.create({
+                    data: {
+                        name: topic.name,
+                        normalizedName: topic.normalizedName,
+                        query: topic.query,
+                        visibility: 'CURATED',
+                        createdByUserId: null
+                    }
+                });
+
+            await prisma.topicCategory.deleteMany({ where: { topicId: persistedTopic.id } });
+            await Promise.all(
+                topic.categoryCodes.map((categoryCode) =>
+                    prisma.topicCategory.create({
+                        data: { topicId: persistedTopic.id, categoryCode }
+                    })
+                )
+            );
+
+            return persistedTopic;
+        })
     );
     const topicsByName = new Map(topics.map((topic) => [topic.normalizedName, topic]));
 

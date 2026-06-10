@@ -8,6 +8,7 @@ import * as paperApi from '../services/paperApi';
 import type { Paper, PaperListQuery } from '../services/paperApi';
 
 type PaperFilters = Pick<PaperListQuery, 'keyword' | 'topicId' | 'category' | 'author' | 'publishedFrom' | 'publishedTo'>;
+type PaperTab = 'all' | 'new';
 
 const initialFilters: PaperFilters = {
     keyword: '',
@@ -24,6 +25,7 @@ export function PapersPage() {
     const [papers, setPapers] = useState<Paper[]>([]);
     const [filters, setFilters] = useState<PaperFilters>(initialFilters);
     const [appliedFilters, setAppliedFilters] = useState<PaperFilters>(initialFilters);
+    const [activeTab, setActiveTab] = useState<PaperTab>('all');
     const [page, setPage] = useState(1);
     const [totalPages, setTotalPages] = useState(0);
     const [totalItems, setTotalItems] = useState(0);
@@ -37,6 +39,7 @@ export function PapersPage() {
         setIsLoading(true);
         setError(null);
         try {
+            const newPaperDateRange = activeTab === 'new' ? getNewPaperDateRange() : null;
             const response = await paperApi.listPapers({
                 page,
                 pageSize: 10,
@@ -44,8 +47,8 @@ export function PapersPage() {
                 topicId: appliedFilters.topicId,
                 category: appliedFilters.category,
                 author: appliedFilters.author,
-                publishedFrom: appliedFilters.publishedFrom,
-                publishedTo: appliedFilters.publishedTo
+                publishedFrom: newPaperDateRange?.publishedFrom ?? appliedFilters.publishedFrom,
+                publishedTo: newPaperDateRange?.publishedTo ?? appliedFilters.publishedTo
             });
 
             setPapers(response.items);
@@ -56,7 +59,7 @@ export function PapersPage() {
         } finally {
             setIsLoading(false);
         }
-    }, [appliedFilters, page]);
+    }, [activeTab, appliedFilters, page]);
 
     useEffect(() => {
         void loadPapers();
@@ -72,6 +75,11 @@ export function PapersPage() {
         event.preventDefault();
         setPage(1);
         setAppliedFilters(filters);
+    }
+
+    function handleTabChange(tab: PaperTab) {
+        setActiveTab(tab);
+        setPage(1);
     }
 
     async function handleFavoriteToggle(paper: Paper) {
@@ -136,46 +144,58 @@ export function PapersPage() {
                 </div>
             </div>
 
-            <form className="mt-6 grid gap-3 md:grid-cols-6" onSubmit={handleSearch}>
-                <input
-                    className="rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-slate-100"
-                    value={filters.keyword}
-                    onChange={(event) => setFilters((current) => ({ ...current, keyword: event.target.value }))}
-                    placeholder="Search title or abstract"
-                />
-                <input
-                    className="rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-slate-100"
-                    value={filters.topicId}
-                    onChange={(event) => setFilters((current) => ({ ...current, topicId: event.target.value }))}
-                    placeholder="Topic ID"
-                />
-                <input
-                    className="rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-slate-100"
-                    value={filters.category}
-                    onChange={(event) => setFilters((current) => ({ ...current, category: event.target.value }))}
-                    placeholder="Category, e.g. cs.AI"
-                />
-                <input
-                    className="rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-slate-100"
-                    value={filters.author}
-                    onChange={(event) => setFilters((current) => ({ ...current, author: event.target.value }))}
-                    placeholder="Author"
-                />
-                <input
-                    className="rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-slate-100"
-                    type="date"
-                    aria-label="Published from"
-                    value={filters.publishedFrom}
-                    onChange={(event) => setFilters((current) => ({ ...current, publishedFrom: event.target.value }))}
-                />
-                <input
-                    className="rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-slate-100"
-                    type="date"
-                    aria-label="Published to"
-                    value={filters.publishedTo}
-                    onChange={(event) => setFilters((current) => ({ ...current, publishedTo: event.target.value }))}
-                />
-                <button className="rounded-lg bg-cyan-400 px-4 py-2 font-semibold text-slate-950 disabled:cursor-not-allowed disabled:opacity-60" type="submit" disabled={isLoading}>
+            <form className="mt-6 grid gap-4" onSubmit={handleSearch}>
+                <div className="mx-auto grid w-full max-w-5xl gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <input
+                        className="rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-slate-100"
+                        value={filters.keyword}
+                        onChange={(event) => setFilters((current) => ({ ...current, keyword: event.target.value }))}
+                        placeholder="Search title or abstract"
+                    />
+                    <input
+                        className="rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-slate-100"
+                        value={filters.topicId}
+                        onChange={(event) => setFilters((current) => ({ ...current, topicId: event.target.value }))}
+                        placeholder="Topic ID"
+                    />
+                    <input
+                        className="rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-slate-100"
+                        value={filters.category}
+                        onChange={(event) => setFilters((current) => ({ ...current, category: event.target.value }))}
+                        placeholder="Category, e.g. cs.AI"
+                    />
+                    <input
+                        className="rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-slate-100"
+                        value={filters.author}
+                        onChange={(event) => setFilters((current) => ({ ...current, author: event.target.value }))}
+                        placeholder="Author"
+                    />
+                </div>
+                <div className="mx-auto grid w-full max-w-3xl gap-2 rounded-lg border border-slate-800 bg-slate-950/60 p-3 sm:grid-cols-[auto_minmax(0,1fr)_auto_minmax(0,1fr)] sm:items-center">
+                    <label className="text-sm font-medium text-slate-300" htmlFor="published-from">
+                        Publish date from:
+                    </label>
+                    <input
+                        id="published-from"
+                        className="rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-slate-100"
+                        type="date"
+                        aria-label="Publish date from"
+                        value={filters.publishedFrom}
+                        onChange={(event) => setFilters((current) => ({ ...current, publishedFrom: event.target.value }))}
+                    />
+                    <label className="text-sm font-medium text-slate-300" htmlFor="published-to">
+                        to
+                    </label>
+                    <input
+                        id="published-to"
+                        className="rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-slate-100"
+                        type="date"
+                        aria-label="Publish date to"
+                        value={filters.publishedTo}
+                        onChange={(event) => setFilters((current) => ({ ...current, publishedTo: event.target.value }))}
+                    />
+                </div>
+                <button className="justify-self-center rounded-lg bg-cyan-400 px-6 py-2 font-semibold text-slate-950 disabled:cursor-not-allowed disabled:opacity-60" type="submit" disabled={isLoading}>
                     {isLoading ? 'Searching...' : 'Search'}
                 </button>
             </form>
@@ -198,6 +218,35 @@ export function PapersPage() {
                         ))}
                     </ul>
                 ) : null}
+                <div className="mt-4 rounded-lg border border-slate-800 bg-slate-900/80 p-3">
+                    <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Paper list view">
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected={activeTab === 'all'}
+                            className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${activeTab === 'all'
+                                    ? 'bg-cyan-400 text-slate-950'
+                                    : 'border border-slate-700 text-slate-300 hover:border-cyan-400 hover:text-cyan-200'
+                                }`}
+                            onClick={() => handleTabChange('all')}
+                        >
+                            All
+                        </button>
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected={activeTab === 'new'}
+                            className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${activeTab === 'new'
+                                    ? 'bg-cyan-400 text-slate-950'
+                                    : 'border border-slate-700 text-slate-300 hover:border-cyan-400 hover:text-cyan-200'
+                                }`}
+                            onClick={() => handleTabChange('new')}
+                        >
+                            New
+                        </button>
+                        <span className="text-xs text-slate-400">New shows papers published today or yesterday.</span>
+                    </div>
+                </div>
             </section>
 
             {error ? <p className="mt-4 rounded-lg bg-red-950/70 p-3 text-sm text-red-200">{error}</p> : null}
@@ -215,6 +264,9 @@ export function PapersPage() {
                                 <p className="mt-2 text-sm text-slate-400">
                                     {paper.authors.join(', ') || 'Unknown authors'} · {new Date(paper.publishDate).toLocaleDateString()}
                                 </p>
+                                <a className="mt-1 inline-block text-sm text-cyan-300 hover:text-cyan-200" href={paper.sourceLink} target="_blank" rel="noreferrer">
+                                    arXiv: {paper.sourceLink}
+                                </a>
                             </div>
                             <button
                                 className="rounded-lg border border-slate-700 px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-60"
@@ -238,7 +290,12 @@ export function PapersPage() {
                             ))}
                         </div>
 
-                        {paper.summary ? <p className="mt-4 text-sm text-slate-300">{paper.summary}</p> : null}
+                        {paper.summary ? (
+                            <div className="mt-4 text-sm text-slate-300">
+                                <p className="text-xs font-semibold uppercase tracking-wide text-cyan-300">AI summary</p>
+                                <p className="mt-1">{paper.summary}</p>
+                            </div>
+                        ) : null}
                     </article>
                 ))}
             </div>
@@ -281,4 +338,23 @@ function formatSseEvent(event: SseEventEnvelope | null): string {
         default:
             return event.type;
     }
+}
+
+function getNewPaperDateRange(): Pick<PaperListQuery, 'publishedFrom' | 'publishedTo'> {
+    const today = new Date();
+    const yesterday = new Date(today);
+    yesterday.setDate(today.getDate() - 1);
+
+    return {
+        publishedFrom: formatDateInputValue(yesterday),
+        publishedTo: formatDateInputValue(today)
+    };
+}
+
+function formatDateInputValue(date: Date): string {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+
+    return `${year}-${month}-${day}`;
 }

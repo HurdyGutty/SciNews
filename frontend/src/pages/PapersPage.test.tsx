@@ -118,8 +118,8 @@ describe('PapersPage', () => {
         await user.type(screen.getByPlaceholderText('Topic ID'), 'topic-1');
         await user.type(screen.getByPlaceholderText('Category, e.g. cs.AI'), 'cs.AI');
         await user.type(screen.getByPlaceholderText('Author'), 'Alice');
-        await user.type(screen.getByLabelText('Published from'), '2026-01-01');
-        await user.type(screen.getByLabelText('Published to'), '2026-12-31');
+        await user.type(screen.getByLabelText('Publish date from'), '2026-01-01');
+        await user.type(screen.getByLabelText('Publish date to'), '2026-12-31');
         await user.click(screen.getByRole('button', { name: 'Search' }));
 
         await waitFor(() => expect(paperApi.listPapers).toHaveBeenLastCalledWith(expect.objectContaining({

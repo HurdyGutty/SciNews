@@ -15,13 +15,19 @@ const positiveIntegerFromQuery = (defaultValue: number, max?: number) =>
             .max(max ?? Number.MAX_SAFE_INTEGER, `Must be at most ${max ?? Number.MAX_SAFE_INTEGER}.`)
     );
 
-const dateFromQuery = z.preprocess(
+const dateOnlyPattern = /^\d{4}-\d{2}-\d{2}$/;
+
+const dateFromQuery = (boundary: 'start' | 'end') => z.preprocess(
     (value) => {
         if (typeof value !== 'string' || value.trim() === '') {
             return undefined;
         }
 
-        const date = new Date(value);
+        const trimmedValue = value.trim();
+        const dateValue = dateOnlyPattern.test(trimmedValue)
+            ? `${trimmedValue}T${boundary === 'start' ? '00:00:00.000' : '23:59:59.999'}Z`
+            : trimmedValue;
+        const date = new Date(dateValue);
         return Number.isNaN(date.getTime()) ? value : date;
     },
     z.date({ invalid_type_error: 'Must be a valid date.' }).optional()
@@ -34,8 +40,8 @@ export const paperListQuerySchema = z.object({
     topicId: optionalTrimmedString,
     category: optionalTrimmedString,
     author: optionalTrimmedString,
-    publishedFrom: dateFromQuery,
-    publishedTo: dateFromQuery
+    publishedFrom: dateFromQuery('start'),
+    publishedTo: dateFromQuery('end')
 });
 
 export const paperParamsSchema = z.object({

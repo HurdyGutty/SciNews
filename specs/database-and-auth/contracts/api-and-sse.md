@@ -106,11 +106,36 @@ Common error codes:
 ```json
 {
   "id": "topic_123",
-  "name": "Machine Learning",
-  "normalizedName": "machine learning",
+  "name": "AI Agents",
+  "normalizedName": "ai agents",
+  "query": "AI agents",
+  "visibility": "USER_PRIVATE",
+  "createdByUserId": "usr_123",
+  "categories": [
+    {
+      "code": "cs.AI",
+      "label": "Artificial Intelligence",
+      "group": "Computer Science"
+    },
+    {
+      "code": "cs.LG",
+      "label": "Machine Learning",
+      "group": "Computer Science"
+    }
+  ],
   "isSubscribed": true,
   "createdAt": "2026-05-27T00:00:00.000Z",
   "updatedAt": "2026-05-27T00:00:00.000Z"
+}
+```
+
+#### ArxivCategory
+
+```json
+{
+  "code": "cs.AI",
+  "label": "Artificial Intelligence",
+  "group": "Computer Science"
 }
 ```
 
@@ -277,14 +302,41 @@ GET /api/auth/me
 
 ---
 
-## Topic Contracts
+## Topic and arXiv Category Contracts
 
-All topic endpoints require authentication.
+All topic endpoints require authentication. Category listing also requires authentication so the frontend can show selectable arXiv category filters only inside protected workflows.
+
+### List Allowed arXiv Categories
+
+```http
+GET /api/arxiv-categories
+```
+
+Returns the seeded/configured arXiv category taxonomy that users may select as filters for tracking topics. This endpoint does not fetch papers and does not dynamically download the taxonomy before every request.
+
+**Success `200 OK`**:
+
+```json
+{
+  "categories": [
+    {
+      "code": "cs.AI",
+      "label": "Artificial Intelligence",
+      "group": "Computer Science"
+    },
+    {
+      "code": "cs.LG",
+      "label": "Machine Learning",
+      "group": "Computer Science"
+    }
+  ]
+}
+```
 
 ### List Topics
 
 ```http
-GET /api/topics?subscribedOnly=false
+GET /api/topics?subscribedOnly=false&visibility=USER_PRIVATE
 ```
 
 **Query Parameters**:
@@ -292,6 +344,7 @@ GET /api/topics?subscribedOnly=false
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `subscribedOnly` | boolean | No | When `true`, return only topics subscribed by the current user |
+| `visibility` | enum | No | Optional filter: `CURATED` or `USER_PRIVATE` |
 
 **Success `200 OK`**:
 
@@ -300,8 +353,18 @@ GET /api/topics?subscribedOnly=false
   "topics": [
     {
       "id": "topic_123",
-      "name": "Machine Learning",
-      "normalizedName": "machine learning",
+      "name": "AI Agents",
+      "normalizedName": "ai agents",
+      "query": "AI agents",
+      "visibility": "USER_PRIVATE",
+      "createdByUserId": "usr_123",
+      "categories": [
+        {
+          "code": "cs.AI",
+          "label": "Artificial Intelligence",
+          "group": "Computer Science"
+        }
+      ],
       "isSubscribed": true,
       "createdAt": "2026-05-27T00:00:00.000Z",
       "updatedAt": "2026-05-27T00:00:00.000Z"
@@ -310,24 +373,32 @@ GET /api/topics?subscribedOnly=false
 }
 ```
 
-### Create Topic
+### Create Private Tracking Topic
 
 ```http
 POST /api/topics
 ```
 
+**Auth**: Required
+
+Creates a user-private tracking topic for the current user. Private topics are normally subscribed automatically on creation because the user is creating them to track papers.
+
 **Request Body**:
 
 ```json
 {
-  "name": "Machine Learning"
+  "name": "AI Agents",
+  "query": "AI agents",
+  "categoryCodes": ["cs.AI", "cs.LG"]
 }
 ```
 
 **Validation**:
 
 - `name`: required, trimmed, non-empty.
-- `normalizedName`: derived by the service and unique.
+- `query`: optional if the implementation derives it from `name`; otherwise trimmed and non-empty.
+- `categoryCodes`: required, non-empty list of allowed arXiv category codes unless broad query-only topics are explicitly enabled.
+- `normalizedName`: derived by the service and unique for the current user's private topics.
 
 **Success `201 Created`**:
 
@@ -335,8 +406,73 @@ POST /api/topics
 {
   "topic": {
     "id": "topic_123",
+    "name": "AI Agents",
+    "normalizedName": "ai agents",
+    "query": "AI agents",
+    "visibility": "USER_PRIVATE",
+    "createdByUserId": "usr_123",
+    "categories": [
+      {
+        "code": "cs.AI",
+        "label": "Artificial Intelligence",
+        "group": "Computer Science"
+      },
+      {
+        "code": "cs.LG",
+        "label": "Machine Learning",
+        "group": "Computer Science"
+      }
+    ],
+    "isSubscribed": true,
+    "createdAt": "2026-05-27T00:00:00.000Z",
+    "updatedAt": "2026-05-27T00:00:00.000Z"
+  }
+}
+```
+
+**Errors**:
+
+- `400 VALIDATION_ERROR` for invalid name, query, missing categories, or unknown category codes.
+- `409 CONFLICT` if the current user already has a private topic with the same normalized name.
+
+### Create Curated Topic
+
+```http
+POST /api/topics/curated
+```
+
+**Auth**: Required admin role
+
+Creates a shared curated topic that normal users may subscribe to but cannot edit or delete.
+
+**Request Body**:
+
+```json
+{
+  "name": "Machine Learning",
+  "query": "machine learning",
+  "categoryCodes": ["cs.LG", "stat.ML"]
+}
+```
+
+**Success `201 Created`**:
+
+```json
+{
+  "topic": {
+    "id": "topic_curated_ml",
     "name": "Machine Learning",
     "normalizedName": "machine learning",
+    "query": "machine learning",
+    "visibility": "CURATED",
+    "createdByUserId": null,
+    "categories": [
+      {
+        "code": "cs.LG",
+        "label": "Machine Learning",
+        "group": "Computer Science"
+      }
+    ],
     "isSubscribed": false,
     "createdAt": "2026-05-27T00:00:00.000Z",
     "updatedAt": "2026-05-27T00:00:00.000Z"
@@ -346,8 +482,9 @@ POST /api/topics
 
 **Errors**:
 
-- `400 VALIDATION_ERROR` for invalid name.
-- `409 CONFLICT` if the normalized topic already exists and the endpoint is implemented as strict create.
+- `400 VALIDATION_ERROR` for invalid name, query, missing categories, or unknown category codes.
+- `403 FORBIDDEN` if the authenticated user is not an admin.
+- `409 CONFLICT` if another curated topic already uses the normalized name.
 
 ### Update Topic
 
@@ -359,9 +496,13 @@ PATCH /api/topics/:topicId
 
 ```json
 {
-  "name": "AI Agents"
+  "name": "AI Agents",
+  "query": "AI agents",
+  "categoryCodes": ["cs.AI", "cs.LG"]
 }
 ```
+
+Normal users may update only topics with `visibility: USER_PRIVATE` and `createdByUserId` equal to their user id. Admins may update curated topics.
 
 **Success `200 OK`**:
 
@@ -371,6 +512,16 @@ PATCH /api/topics/:topicId
     "id": "topic_123",
     "name": "AI Agents",
     "normalizedName": "ai agents",
+    "query": "AI agents",
+    "visibility": "USER_PRIVATE",
+    "createdByUserId": "usr_123",
+    "categories": [
+      {
+        "code": "cs.AI",
+        "label": "Artificial Intelligence",
+        "group": "Computer Science"
+      }
+    ],
     "isSubscribed": true,
     "createdAt": "2026-05-27T00:00:00.000Z",
     "updatedAt": "2026-05-27T01:00:00.000Z"
@@ -381,6 +532,7 @@ PATCH /api/topics/:topicId
 **Errors**:
 
 - `400 VALIDATION_ERROR` for invalid name.
+- `403 FORBIDDEN` if a normal user attempts to update a curated topic or another user's private topic.
 - `404 NOT_FOUND` if the topic does not exist.
 - `409 CONFLICT` if another topic already uses the normalized name.
 
@@ -392,10 +544,11 @@ DELETE /api/topics/:topicId
 
 **Success `204 No Content`**
 
-Deleting a topic removes `UserTopic` and `PaperTopic` rows but must preserve stored `Paper` records.
+Normal users may delete only their own private topics. Admins may delete curated topics. Deleting a topic removes `UserTopic`, `TopicCategory`, and `PaperTopic` rows but must preserve stored `Paper` records.
 
 **Errors**:
 
+- `403 FORBIDDEN` if a normal user attempts to delete a curated topic or another user's private topic.
 - `404 NOT_FOUND` if the topic does not exist.
 
 ### Subscribe to Topic
@@ -415,8 +568,11 @@ POST /api/topics/:topicId/subscribe
 
 Subscribing repeatedly is idempotent and must not create duplicate `UserTopic` records.
 
+Users may subscribe to curated topics and to their own private topics. Private topics are normally subscribed automatically when created, but this endpoint can be used to resume tracking after unsubscribing.
+
 **Errors**:
 
+- `403 FORBIDDEN` if a user attempts to subscribe to another user's private topic.
 - `404 NOT_FOUND` if the topic does not exist.
 
 ### Unsubscribe from Topic
@@ -436,15 +592,18 @@ DELETE /api/topics/:topicId/subscribe
 
 Unsubscribing when not subscribed is safe and idempotent.
 
+Unsubscribing changes active tracking state but does not delete the topic itself.
+
 **Errors**:
 
+- `403 FORBIDDEN` if a user attempts to unsubscribe from another user's private topic.
 - `404 NOT_FOUND` if the topic does not exist.
 
 ---
 
 ## Paper Contracts
 
-All paper endpoints require authentication.
+All paper endpoints require authentication. Normal user paper access is scoped to the authenticated user's active tracked topics unless a narrower or explicitly documented access rule is stated. A paper is in a user's tracked-topic scope when it has at least one `PaperTopic` association whose `Topic` has a matching `UserTopic` subscription for the current user.
 
 ### List Papers
 
@@ -459,11 +618,20 @@ GET /api/papers?page=1&pageSize=20&keyword=agent&topicId=topic_123&category=cs.A
 | `page` | integer | No | Defaults to `1` |
 | `pageSize` | integer | No | Defaults to `20` |
 | `keyword` | string | No | Search title/abstract where supported |
-| `topicId` | string | No | Filter by associated topic |
+| `topicId` | string | No | Filter by associated topic within the authenticated user's tracked-topic scope |
 | `category` | string | No | Filter by arXiv category |
 | `author` | string | No | Filter by author name |
-| `publishedFrom` | date | No | Inclusive date lower bound |
-| `publishedTo` | date | No | Inclusive date upper bound |
+| `publishedFrom` | date | No | Inclusive arXiv publication-date lower bound |
+| `publishedTo` | date | No | Inclusive arXiv publication-date upper bound |
+
+**Behavior**:
+
+- The default list returns only papers associated with topics the authenticated user currently tracks through `UserTopic`.
+- Search and filter parameters are applied after the tracked-topic scope is enforced; they must not expand results to untracked topics.
+- `publishDate` is sourced from arXiv Atom `<published>`. The application database `updatedAt` timestamp and arXiv Atom `<updated>` are separate concepts; arXiv `<updated>` is not currently stored as a separate paper field.
+- The frontend **New** feed tab is implemented client-side by calling this list endpoint with `publishedFrom` and `publishedTo` set to today/yesterday while preserving the user's other search filters.
+- If `topicId` is provided but the authenticated user does not track that topic, return `200 OK` with an empty `items` array instead of revealing whether the topic exists.
+- If the authenticated user tracks no topics, return `200 OK` with an empty paginated result.
 
 **Success `200 OK`**:
 
@@ -495,7 +663,7 @@ GET /api/papers?page=1&pageSize=20&keyword=agent&topicId=topic_123&category=cs.A
 }
 ```
 
-No matches return an empty `items` array with `200 OK`.
+No matches, no tracked topics, or filters outside the user's tracked-topic scope return an empty `items` array with `200 OK`.
 
 ### Get Paper Detail
 
@@ -530,9 +698,14 @@ GET /api/papers/:paperId
 }
 ```
 
+**Behavior**:
+
+- Normal users may retrieve paper details only when the paper is accessible through their tracked-topic scope or another explicitly documented access rule such as a future saved/favorited-paper detail policy.
+- The `topics` array should include topic references relevant to the accessible paper context and must not expose another user's private topic details.
+
 **Errors**:
 
-- `404 NOT_FOUND` if the paper does not exist.
+- `404 NOT_FOUND` if the paper does not exist or is outside the authenticated user's accessible paper scope.
 
 ### Generate or Read Summary
 
@@ -639,6 +812,151 @@ GET /api/favorites?page=1&pageSize=20
   "totalPages": 1
 }
 ```
+
+---
+
+## Insight Contracts
+
+All insight endpoints require authentication. Insight results are derived from stored papers that are visible through the authenticated user's tracked-topic scope and do not create persistent database rows.
+
+### Related Papers
+
+```http
+GET /api/insights/papers/:paperId/related?limit=5
+```
+
+**Query Parameters**:
+
+| Name | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `limit` | integer | No | Defaults to service behavior; maximum `20` |
+
+**Success `200 OK`**:
+
+```json
+{
+  "related": [
+    {
+      "paperId": "2401.67890",
+      "title": "Related Paper Title",
+      "score": 12.5,
+      "reasons": ["shared_topic", "shared_category", "shared_title_terms"]
+    }
+  ]
+}
+```
+
+**Scoring**:
+
+- Shared topic: `+4` per shared topic.
+- Shared arXiv category: `+3` per shared category.
+- Shared author: `+5` per shared author.
+- Shared title token: `+1` per overlapping non-stopword title token.
+- Shared abstract token: `+0.5` per overlapping non-stopword abstract token.
+
+Only candidates with a score greater than `0` are returned, sorted by score descending and then title ascending.
+
+### Topic Trends
+
+```http
+GET /api/insights/topics/trends?since=2026-05-01T00:00:00.000Z
+```
+
+**Query Parameters**:
+
+| Name | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `since` | date | No | Count only papers with `publishDate >= since` |
+
+**Success `200 OK`**:
+
+```json
+{
+  "trends": [
+    {
+      "topicId": "topic_123",
+      "topicName": "Machine Learning",
+      "paperCount": 7
+    }
+  ]
+}
+```
+
+Results are sorted by `paperCount` descending and then topic name ascending.
+
+### Must-Read Papers
+
+```http
+GET /api/insights/papers/must-read?limit=5
+```
+
+**Query Parameters**:
+
+| Name | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `limit` | integer | No | Defaults to service behavior; maximum `50` |
+
+**Success `200 OK`**:
+
+```json
+{
+  "items": [
+    {
+      "paperId": "2401.12345",
+      "title": "Example Paper Title",
+      "score": 28.25
+    }
+  ]
+}
+```
+
+**Scoring**:
+
+```text
+score = recencyScore + favoriteScore + summaryScore + topicScore
+```
+
+- `recencyScore = max(0, 30 - ageDays)` where `ageDays` is based on arXiv `publishDate`.
+- `favoriteScore = favoriteCount * 5`.
+- `summaryScore = 3` when a cached summary exists, otherwise `0`.
+- `topicScore = number of associated tracked topics`.
+
+Scores are rounded to 2 decimals, sorted descending, and then title ascending.
+
+### Duplicate Candidates
+
+```http
+GET /api/insights/papers/duplicates?threshold=0.6
+```
+
+**Query Parameters**:
+
+| Name | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `threshold` | number | No | Similarity threshold from `0` to `1`; defaults to service behavior |
+
+**Success `200 OK`**:
+
+```json
+{
+  "candidates": [
+    {
+      "leftPaperId": "2401.12345",
+      "rightPaperId": "2401.67890",
+      "score": 0.72,
+      "reasons": ["similar_title", "shared_category"]
+    }
+  ]
+}
+```
+
+**Scoring**:
+
+```text
+score = titleSimilarity * 0.6 + abstractSimilarity * 0.25 + categorySimilarity * 0.15
+```
+
+Each component uses Jaccard similarity over title tokens, abstract tokens, or arXiv category sets. Candidates at or above the threshold are returned sorted by score descending.
 
 ---
 

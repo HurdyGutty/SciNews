@@ -34,4 +34,26 @@ describe('ArxivService request throttling', () => {
 
         expect(requestTimes).toEqual([0, 3000]);
     });
+
+    it('keeps a single all prefix when building category-aware search URLs', async () => {
+        let capturedUrl = '';
+        const fetchXml = vi.fn(async (url: string) => {
+            capturedUrl = url;
+            return emptyFeed;
+        });
+        const service = new ArxivService({
+            fetchXml,
+            rateLimitMs: 3000,
+            baseUrl: 'https://export.arxiv.org/api/query'
+        });
+
+        const search = service.search({ query: '"AI agents" AND (cat:cs.AI OR cat:cs.LG)', maxResults: 1 });
+
+        await vi.advanceTimersByTimeAsync(0);
+        await search;
+
+        const url = new URL(capturedUrl);
+        expect(url.searchParams.get('search_query')).toBe('all:"AI agents" AND (cat:cs.AI OR cat:cs.LG)');
+        expect(url.searchParams.get('max_results')).toBe('1');
+    });
 });

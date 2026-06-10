@@ -2,18 +2,24 @@ import { FormEvent, useCallback, useEffect, useState } from 'react';
 
 import { useAuth } from '../hooks/useAuth';
 import * as topicApi from '../services/topicApi';
-import type { Topic } from '../services/topicApi';
+import type { ArxivCategory, Topic } from '../services/topicApi';
 
 type TopicOperation = 'creating' | `updating:${string}` | `deleting:${string}` | `subscribing:${string}`;
 
 const topicNameRequiredError = 'Topic name is required.';
+const categoryRequiredError = 'Select at least one arXiv category.';
 
 export function TopicsPage() {
     const { token, user } = useAuth();
     const [topics, setTopics] = useState<Topic[]>([]);
+    const [categories, setCategories] = useState<ArxivCategory[]>([]);
     const [newTopicName, setNewTopicName] = useState('');
+    const [newTopicQuery, setNewTopicQuery] = useState('');
+    const [newCategoryCodes, setNewCategoryCodes] = useState<string[]>([]);
     const [editingTopicId, setEditingTopicId] = useState<string | null>(null);
     const [editingName, setEditingName] = useState('');
+    const [editingQuery, setEditingQuery] = useState('');
+    const [editingCategoryCodes, setEditingCategoryCodes] = useState<string[]>([]);
     const [subscribedOnly, setSubscribedOnly] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const [activeOperations, setActiveOperations] = useState<TopicOperation[]>([]);
@@ -31,8 +37,25 @@ export function TopicsPage() {
     }, []);
 
     const clearTopicNameError = useCallback(() => {
-        setError((current) => current === topicNameRequiredError ? null : current);
+        setError((current) => current === topicNameRequiredError || current === categoryRequiredError ? null : current);
     }, []);
+
+    const toggleCategoryCode = useCallback((code: string, setter: (update: (current: string[]) => string[]) => void) => {
+        setter((current) => current.includes(code) ? current.filter((item) => item !== code) : [...current, code]);
+        clearTopicNameError();
+    }, [clearTopicNameError]);
+
+    const canManageTopic = useCallback((topic: Topic) => {
+        if (!user) {
+            return false;
+        }
+
+        if (topic.visibility === 'CURATED') {
+            return user.role === 'ADMIN';
+        }
+
+        return topic.createdByUserId === user.id;
+    }, [user]);
 
     const loadTopics = useCallback(async () => {
         if (!user || !token) {
@@ -43,8 +66,12 @@ export function TopicsPage() {
         setIsLoading(true);
         setError(null);
         try {
-            const response = await topicApi.listTopics(subscribedOnly);
-            setTopics(response.topics);
+            const [topicResponse, categoryResponse] = await Promise.all([
+                topicApi.listTopics({ subscribedOnly }),
+                topicApi.listArxivCategories()
+            ]);
+            setTopics(topicResponse.topics);
+            setCategories(categoryResponse.categories);
         } catch (loadError) {
             setError(loadError instanceof Error ? loadError.message : 'Unable to load topics.');
         } finally {
@@ -63,12 +90,23 @@ export function TopicsPage() {
             return;
         }
 
+        if (newCategoryCodes.length === 0) {
+            setError(categoryRequiredError);
+            return;
+        }
+
         setError(null);
         setPendingDeleteTopicId(null);
         startOperation('creating');
         try {
-            await topicApi.createTopic({ name: newTopicName });
+            await topicApi.createTopic({
+                name: newTopicName,
+                query: newTopicQuery.trim() || undefined,
+                categoryCodes: newCategoryCodes
+            });
             setNewTopicName('');
+            setNewTopicQuery('');
+            setNewCategoryCodes([]);
             await loadTopics();
         } catch (createError) {
             setError(createError instanceof Error ? createError.message : 'Unable to create topic.');
@@ -83,14 +121,25 @@ export function TopicsPage() {
             return;
         }
 
+        if (editingCategoryCodes.length === 0) {
+            setError(categoryRequiredError);
+            return;
+        }
+
         const operation: TopicOperation = `updating:${topicId}`;
         setError(null);
         setPendingDeleteTopicId(null);
         startOperation(operation);
         try {
-            await topicApi.updateTopic(topicId, { name: editingName });
+            await topicApi.updateTopic(topicId, {
+                name: editingName,
+                query: editingQuery.trim() || undefined,
+                categoryCodes: editingCategoryCodes
+            });
             setEditingTopicId(null);
             setEditingName('');
+            setEditingQuery('');
+            setEditingCategoryCodes([]);
             await loadTopics();
         } catch (updateError) {
             setError(updateError instanceof Error ? updateError.message : 'Unable to update topic.');
@@ -142,6 +191,8 @@ export function TopicsPage() {
     function handleCancelEdit() {
         setEditingTopicId(null);
         setEditingName('');
+        setEditingQuery('');
+        setEditingCategoryCodes([]);
         clearTopicNameError();
     }
 
@@ -171,7 +222,7 @@ export function TopicsPage() {
                 </label>
             </div>
 
-            <form className="mt-6 flex flex-col gap-3 sm:flex-row" onSubmit={handleCreate}>
+            <form className="mt-6 flex flex-col gap-3" onSubmit={handleCreate}>
                 <input
                     aria-label="New topic name"
                     aria-invalid={error === 'Topic name is required.' && !newTopicName.trim()}
@@ -184,9 +235,35 @@ export function TopicsPage() {
                     placeholder="Machine Learning"
                     disabled={isOperationActive('creating')}
                 />
-                <button className="rounded-lg bg-cyan-400 px-4 py-2 font-semibold text-slate-950 disabled:cursor-not-allowed disabled:opacity-60" type="submit" disabled={isOperationActive('creating')}>
-                    {isOperationActive('creating') ? 'Adding topic...' : 'Add topic'}
-                </button>
+                <input
+                    aria-label="New topic query"
+                    className="rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-slate-100"
+                    value={newTopicQuery}
+                    onChange={(event) => setNewTopicQuery(event.target.value)}
+                    placeholder="Optional arXiv query; defaults to topic name"
+                    disabled={isOperationActive('creating')}
+                />
+                <fieldset className="rounded-lg border border-slate-800 p-3">
+                    <legend className="px-1 text-sm font-medium text-slate-300">arXiv categories</legend>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                        {categories.map((category) => (
+                            <label key={category.code} className="flex items-center gap-2 rounded-full bg-slate-800 px-3 py-1 text-xs text-slate-200">
+                                <input
+                                    type="checkbox"
+                                    checked={newCategoryCodes.includes(category.code)}
+                                    onChange={() => toggleCategoryCode(category.code, setNewCategoryCodes)}
+                                    disabled={isOperationActive('creating')}
+                                />
+                                {category.code} · {category.label}
+                            </label>
+                        ))}
+                    </div>
+                </fieldset>
+                <div>
+                    <button className="rounded-lg bg-cyan-400 px-4 py-2 font-semibold text-slate-950 disabled:cursor-not-allowed disabled:opacity-60" type="submit" disabled={isOperationActive('creating')}>
+                        {isOperationActive('creating') ? 'Adding topic...' : 'Add topic'}
+                    </button>
+                </div>
             </form>
 
             {error ? <p className="mt-4 rounded-lg bg-red-950/70 p-3 text-sm text-red-200" role="alert">{error}</p> : null}
@@ -200,10 +277,11 @@ export function TopicsPage() {
                     const isUpdatingTopic = isOperationActive(updateOperation);
                     const isDeletingTopic = isOperationActive(deleteOperation);
                     const isUpdatingSubscription = isOperationActive(subscriptionOperation);
+                    const canManage = canManageTopic(topic);
 
                     return <article key={topic.id} className="rounded-xl border border-slate-800 bg-slate-950/70 p-4">
                         {editingTopicId === topic.id ? (
-                            <div className="flex flex-col gap-2 sm:flex-row">
+                            <div className="flex flex-col gap-2">
                                 <input
                                     aria-label={`Edit topic name for ${topic.name}`}
                                     className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm"
@@ -214,18 +292,48 @@ export function TopicsPage() {
                                     }}
                                     disabled={isUpdatingTopic}
                                 />
-                                <button className="rounded-lg bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-950 disabled:cursor-not-allowed disabled:opacity-60" onClick={() => void handleUpdate(topic.id)} disabled={isUpdatingTopic}>
-                                    {isUpdatingTopic ? 'Saving...' : 'Save'}
-                                </button>
-                                <button className="rounded-lg border border-slate-700 px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-60" onClick={handleCancelEdit} disabled={isUpdatingTopic}>
-                                    Cancel
-                                </button>
+                                <input
+                                    aria-label={`Edit topic query for ${topic.name}`}
+                                    className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm"
+                                    value={editingQuery}
+                                    onChange={(event) => setEditingQuery(event.target.value)}
+                                    disabled={isUpdatingTopic}
+                                />
+                                <fieldset className="rounded-lg border border-slate-800 p-3">
+                                    <legend className="px-1 text-xs font-medium text-slate-400">arXiv categories</legend>
+                                    <div className="mt-2 flex flex-wrap gap-2">
+                                        {categories.map((category) => (
+                                            <label key={category.code} className="flex items-center gap-2 rounded-full bg-slate-800 px-3 py-1 text-xs text-slate-200">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={editingCategoryCodes.includes(category.code)}
+                                                    onChange={() => toggleCategoryCode(category.code, setEditingCategoryCodes)}
+                                                    disabled={isUpdatingTopic}
+                                                />
+                                                {category.code}
+                                            </label>
+                                        ))}
+                                    </div>
+                                </fieldset>
+                                <div className="flex flex-wrap gap-2">
+                                    <button className="rounded-lg bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-950 disabled:cursor-not-allowed disabled:opacity-60" onClick={() => void handleUpdate(topic.id)} disabled={isUpdatingTopic}>
+                                        {isUpdatingTopic ? 'Saving...' : 'Save'}
+                                    </button>
+                                    <button className="rounded-lg border border-slate-700 px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-60" onClick={handleCancelEdit} disabled={isUpdatingTopic}>
+                                        Cancel
+                                    </button>
+                                </div>
                             </div>
                         ) : (
                             <div className="flex items-start justify-between gap-3">
                                 <div>
                                     <h3 className="font-semibold text-slate-100">{topic.name}</h3>
-                                    <p className="mt-1 text-xs text-slate-500">{topic.normalizedName}</p>
+                                    <p className="mt-1 text-xs text-slate-500">{topic.visibility === 'CURATED' ? 'Curated' : 'Private'} · {topic.query}</p>
+                                    <div className="mt-2 flex flex-wrap gap-1">
+                                        {topic.categories.map((category) => (
+                                            <span key={category.code} className="rounded-full bg-slate-800 px-2 py-1 text-xs text-slate-300">{category.code}</span>
+                                        ))}
+                                    </div>
                                 </div>
                                 <span className="rounded-full bg-slate-800 px-2 py-1 text-xs text-slate-300">
                                     {topic.isSubscribed ? 'Tracked' : 'Available'}
@@ -237,38 +345,44 @@ export function TopicsPage() {
                             <button className="rounded-lg border border-slate-700 px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-60" onClick={() => void handleSubscription(topic)} disabled={isUpdatingSubscription}>
                                 {isUpdatingSubscription ? (topic.isSubscribed ? 'Unsubscribing...' : 'Subscribing...') : (topic.isSubscribed ? 'Unsubscribe' : 'Subscribe')}
                             </button>
-                            <button
-                                className="rounded-lg border border-slate-700 px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-60"
-                                disabled={isUpdatingTopic}
-                                onClick={() => {
-                                    setPendingDeleteTopicId(null);
-                                    setEditingTopicId(topic.id);
-                                    setEditingName(topic.name);
-                                    clearTopicNameError();
-                                }}
-                            >
-                                Edit
-                            </button>
-                            {pendingDeleteTopicId === topic.id ? (
+                            {canManage ? (
                                 <>
-                                    <p className="basis-full rounded-lg border border-amber-700/60 bg-amber-950/40 px-3 py-2 text-sm text-amber-100">
-                                        This removes the topic from tracking lists. Fetched papers stay available.
-                                    </p>
-                                    <button className="rounded-lg bg-red-500 px-3 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60" onClick={() => void handleDelete(topic.id)} disabled={isDeletingTopic}>
-                                        {isDeletingTopic ? 'Deleting...' : 'Confirm delete'}
+                                    <button
+                                        className="rounded-lg border border-slate-700 px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-60"
+                                        disabled={isUpdatingTopic}
+                                        onClick={() => {
+                                            setPendingDeleteTopicId(null);
+                                            setEditingTopicId(topic.id);
+                                            setEditingName(topic.name);
+                                            setEditingQuery(topic.query);
+                                            setEditingCategoryCodes(topic.categories.map((category) => category.code));
+                                            clearTopicNameError();
+                                        }}
+                                    >
+                                        Edit
                                     </button>
-                                    <button className="rounded-lg border border-slate-700 px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-60" onClick={() => {
-                                        setPendingDeleteTopicId(null);
-                                        clearTopicNameError();
-                                    }} disabled={isDeletingTopic}>
-                                        Cancel
-                                    </button>
+                                    {pendingDeleteTopicId === topic.id ? (
+                                        <>
+                                            <p className="basis-full rounded-lg border border-amber-700/60 bg-amber-950/40 px-3 py-2 text-sm text-amber-100">
+                                                This removes the topic from tracking lists. Fetched papers stay available.
+                                            </p>
+                                            <button className="rounded-lg bg-red-500 px-3 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60" onClick={() => void handleDelete(topic.id)} disabled={isDeletingTopic}>
+                                                {isDeletingTopic ? 'Deleting...' : 'Confirm delete'}
+                                            </button>
+                                            <button className="rounded-lg border border-slate-700 px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-60" onClick={() => {
+                                                setPendingDeleteTopicId(null);
+                                                clearTopicNameError();
+                                            }} disabled={isDeletingTopic}>
+                                                Cancel
+                                            </button>
+                                        </>
+                                    ) : (
+                                        <button className="rounded-lg border border-red-900 px-3 py-2 text-sm text-red-200 disabled:cursor-not-allowed disabled:opacity-60" onClick={() => void handleDelete(topic.id)} disabled={isDeletingTopic}>
+                                            Delete
+                                        </button>
+                                    )}
                                 </>
-                            ) : (
-                                <button className="rounded-lg border border-red-900 px-3 py-2 text-sm text-red-200 disabled:cursor-not-allowed disabled:opacity-60" onClick={() => void handleDelete(topic.id)} disabled={isDeletingTopic}>
-                                    Delete
-                                </button>
-                            )}
+                            ) : null}
                         </div>
                     </article>;
                 })}

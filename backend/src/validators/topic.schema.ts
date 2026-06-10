@@ -1,9 +1,13 @@
 import { z } from 'zod';
 
 export const topicNameSchema = z.string().trim().min(1, 'Topic name is required.');
+export const topicQuerySchema = z.string().trim().min(1, 'Topic query is required.');
+export const arxivCategoryCodeSchema = z.string().trim().min(1, 'Category code is required.');
 
 export const topicBodySchema = z.object({
-    name: topicNameSchema
+    name: topicNameSchema,
+    query: topicQuerySchema.optional(),
+    categoryCodes: z.array(arxivCategoryCodeSchema).min(1, 'Select at least one arXiv category.')
 });
 
 export const topicParamsSchema = z.object({
@@ -27,7 +31,8 @@ export const topicListQuerySchema = z.object({
 
             return value;
         }, z.boolean())
-        .default(false)
+        .default(false),
+    visibility: z.enum(['CURATED', 'USER_PRIVATE']).optional()
 });
 
 export type TopicBodyInput = z.infer<typeof topicBodySchema>;

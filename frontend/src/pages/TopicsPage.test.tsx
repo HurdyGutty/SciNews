@@ -20,6 +20,7 @@ vi.mock('../hooks/useAuth', () => ({
 
 vi.mock('../services/topicApi', () => ({
     listTopics: vi.fn(),
+    listArxivCategories: vi.fn(),
     createTopic: vi.fn(),
     updateTopic: vi.fn(),
     deleteTopic: vi.fn(),
@@ -31,10 +32,16 @@ const topic: Topic = {
     id: 'topic-1',
     name: 'Machine Learning',
     normalizedName: 'machine learning',
+    query: 'machine learning',
+    visibility: 'USER_PRIVATE',
+    createdByUserId: 'user-1',
+    categories: [{ code: 'cs.LG', label: 'Machine Learning', group: 'Computer Science' }],
     isSubscribed: false,
     createdAt: '2026-05-27T00:00:00.000Z',
     updatedAt: '2026-05-27T00:00:00.000Z'
 };
+
+const category = { code: 'cs.LG', label: 'Machine Learning', group: 'Computer Science' };
 
 const subscribedTopic: Topic = {
     ...topic,
@@ -51,6 +58,7 @@ describe('TopicsPage', () => {
         authState.user = null;
         authState.token = null;
         vi.clearAllMocks();
+        vi.mocked(topicApi.listArxivCategories).mockResolvedValue({ categories: [category] });
     });
 
     it('asks unauthenticated users to log in', () => {
@@ -66,9 +74,10 @@ describe('TopicsPage', () => {
 
         render(<TopicsPage />);
 
-        await waitFor(() => expect(topicApi.listTopics).toHaveBeenCalledWith(false));
+        await waitFor(() => expect(topicApi.listTopics).toHaveBeenCalledWith({ subscribedOnly: false }));
         expect(await screen.findByText('Machine Learning')).toBeInTheDocument();
         expect(screen.getByText('Available')).toBeInTheDocument();
+        expect(screen.getByText('cs.LG')).toBeInTheDocument();
     });
 
     it('does not call createTopic for blank topic names', async () => {
@@ -93,9 +102,10 @@ describe('TopicsPage', () => {
         await screen.findByText('No topics yet. Add your first research topic to start tracking papers.');
 
         await user.type(screen.getByPlaceholderText('Machine Learning'), 'Machine Learning');
+        await user.click(screen.getByLabelText(/cs\.LG/));
         await user.click(screen.getByRole('button', { name: 'Add topic' }));
 
-        await waitFor(() => expect(topicApi.createTopic).toHaveBeenCalledWith({ name: 'Machine Learning' }));
+        await waitFor(() => expect(topicApi.createTopic).toHaveBeenCalledWith({ name: 'Machine Learning', query: undefined, categoryCodes: ['cs.LG'] }));
         await waitFor(() => expect(topicApi.listTopics).toHaveBeenCalledTimes(2));
     });
 
@@ -144,7 +154,7 @@ describe('TopicsPage', () => {
         await user.type(editInput, 'AI Agents');
         await user.click(screen.getByRole('button', { name: 'Save' }));
 
-        await waitFor(() => expect(topicApi.updateTopic).toHaveBeenCalledWith(topic.id, { name: 'AI Agents' }));
+        await waitFor(() => expect(topicApi.updateTopic).toHaveBeenCalledWith(topic.id, { name: 'AI Agents', query: 'machine learning', categoryCodes: ['cs.LG'] }));
         await waitFor(() => expect(topicApi.listTopics).toHaveBeenCalledTimes(2));
     });
 
@@ -191,11 +201,11 @@ describe('TopicsPage', () => {
         vi.mocked(topicApi.listTopics).mockResolvedValue({ topics: [subscribedTopic] });
 
         render(<TopicsPage />);
-        await waitFor(() => expect(topicApi.listTopics).toHaveBeenCalledWith(false));
+        await waitFor(() => expect(topicApi.listTopics).toHaveBeenCalledWith({ subscribedOnly: false }));
 
         await user.click(screen.getByLabelText('Show tracked only'));
 
-        await waitFor(() => expect(topicApi.listTopics).toHaveBeenCalledWith(true));
+        await waitFor(() => expect(topicApi.listTopics).toHaveBeenCalledWith({ subscribedOnly: true }));
     });
 
     it('shows a tracked-only empty state when no tracked topics are found', async () => {
