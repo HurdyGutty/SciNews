@@ -603,7 +603,7 @@ Unsubscribing changes active tracking state but does not delete the topic itself
 
 ## Paper Contracts
 
-All paper endpoints require authentication.
+All paper endpoints require authentication. Normal user paper access is scoped to the authenticated user's active tracked topics unless a narrower or explicitly documented access rule is stated. A paper is in a user's tracked-topic scope when it has at least one `PaperTopic` association whose `Topic` has a matching `UserTopic` subscription for the current user.
 
 ### List Papers
 
@@ -618,11 +618,18 @@ GET /api/papers?page=1&pageSize=20&keyword=agent&topicId=topic_123&category=cs.A
 | `page` | integer | No | Defaults to `1` |
 | `pageSize` | integer | No | Defaults to `20` |
 | `keyword` | string | No | Search title/abstract where supported |
-| `topicId` | string | No | Filter by associated topic |
+| `topicId` | string | No | Filter by associated topic within the authenticated user's tracked-topic scope |
 | `category` | string | No | Filter by arXiv category |
 | `author` | string | No | Filter by author name |
 | `publishedFrom` | date | No | Inclusive date lower bound |
 | `publishedTo` | date | No | Inclusive date upper bound |
+
+**Behavior**:
+
+- The default list returns only papers associated with topics the authenticated user currently tracks through `UserTopic`.
+- Search and filter parameters are applied after the tracked-topic scope is enforced; they must not expand results to untracked topics.
+- If `topicId` is provided but the authenticated user does not track that topic, return `200 OK` with an empty `items` array instead of revealing whether the topic exists.
+- If the authenticated user tracks no topics, return `200 OK` with an empty paginated result.
 
 **Success `200 OK`**:
 
@@ -654,7 +661,7 @@ GET /api/papers?page=1&pageSize=20&keyword=agent&topicId=topic_123&category=cs.A
 }
 ```
 
-No matches return an empty `items` array with `200 OK`.
+No matches, no tracked topics, or filters outside the user's tracked-topic scope return an empty `items` array with `200 OK`.
 
 ### Get Paper Detail
 
@@ -689,9 +696,14 @@ GET /api/papers/:paperId
 }
 ```
 
+**Behavior**:
+
+- Normal users may retrieve paper details only when the paper is accessible through their tracked-topic scope or another explicitly documented access rule such as a future saved/favorited-paper detail policy.
+- The `topics` array should include topic references relevant to the accessible paper context and must not expose another user's private topic details.
+
 **Errors**:
 
-- `404 NOT_FOUND` if the paper does not exist.
+- `404 NOT_FOUND` if the paper does not exist or is outside the authenticated user's accessible paper scope.
 
 ### Generate or Read Summary
 

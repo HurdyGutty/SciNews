@@ -58,32 +58,63 @@ function toStringArray(value: unknown): string[] {
     return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
 }
 
-function buildPaperWhere(query: PaperListQuery): Prisma.PaperWhereInput {
-    const where: Prisma.PaperWhereInput = {};
+function buildPaperWhere(userId: string, query: PaperListQuery): Prisma.PaperWhereInput {
+    const filters: Prisma.PaperWhereInput[] = [buildTrackedTopicScope(userId, query.topicId)];
 
     if (query.keyword) {
-        where.OR = [
-            { title: { contains: query.keyword, mode: 'insensitive' } },
-            { abstract: { contains: query.keyword, mode: 'insensitive' } }
-        ];
-    }
-
-    if (query.topicId) {
-        where.topics = { some: { topicId: query.topicId } };
+        filters.push({
+            OR: [
+                { title: { contains: query.keyword, mode: 'insensitive' } },
+                { abstract: { contains: query.keyword, mode: 'insensitive' } }
+            ]
+        });
     }
 
     if (query.category) {
-        where.categories = { has: query.category };
+        filters.push({ categories: { has: query.category } });
     }
 
     if (query.publishedFrom || query.publishedTo) {
-        where.publishDate = {
-            ...(query.publishedFrom ? { gte: query.publishedFrom } : {}),
-            ...(query.publishedTo ? { lte: query.publishedTo } : {})
-        };
+        filters.push({
+            publishDate: {
+                ...(query.publishedFrom ? { gte: query.publishedFrom } : {}),
+                ...(query.publishedTo ? { lte: query.publishedTo } : {})
+            }
+        });
     }
 
-    return where;
+    return filters.length === 1 ? filters[0] : { AND: filters };
+}
+
+function buildTrackedTopicScope(userId: string, topicId?: string): Prisma.PaperWhereInput {
+    return {
+        topics: {
+            some: {
+                ...(topicId ? { topicId } : {}),
+                topic: {
+                    users: {
+                        some: { userId }
+                    }
+                }
+            }
+        }
+    };
+}
+
+function buildPaperInclude(userId: string) {
+    return {
+        topics: {
+            where: {
+                topic: {
+                    users: {
+                        some: { userId }
+                    }
+                }
+            },
+            include: { topic: true }
+        },
+        favoritedBy: { where: { userId } }
+    };
 }
 
 export class PaperService {
@@ -159,11 +190,8 @@ export class PaperService {
     async listPapers(userId: string, query: PaperListQuery): Promise<PaginatedPapers> {
         const page = query.page;
         const pageSize = query.pageSize;
-        const where = buildPaperWhere(query);
-        const include = {
-            topics: { include: { topic: true } },
-            favoritedBy: { where: { userId } }
-        } satisfies Prisma.PaperInclude;
+        const where = buildPaperWhere(userId, query);
+        const include = buildPaperInclude(userId);
 
         if (query.author) {
             const papers = await this.db.paper.findMany({
@@ -239,12 +267,12 @@ export class PaperService {
     }
 
     private async findPaperWithRelations(userId: string, paperId: string): Promise<PaperWithRelations> {
-        const paper = await this.db.paper.findUnique({
-            where: { id: paperId },
-            include: {
-                topics: { include: { topic: true } },
-                favoritedBy: { where: { userId } }
-            }
+        const paper = await this.db.paper.findFirst({
+            where: {
+                id: paperId,
+                ...buildTrackedTopicScope(userId)
+            },
+            include: buildPaperInclude(userId)
         });
 
         if (!paper) {

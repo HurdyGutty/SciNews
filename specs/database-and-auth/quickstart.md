@@ -179,12 +179,14 @@ pnpm dev
    - If arXiv returns `429 Rate exceeded`, keep `ARXIV_FETCH_ENABLED="true"` if desired, but set `ARXIV_FETCH_RUN_IMMEDIATELY="false"`, restart the backend, wait a few minutes, and retry the admin button.
 11. Confirm papers are stored once by canonical arXiv ID.
 12. Confirm fetched papers store actual arXiv categories in `Paper.categories`; these may overlap with, but are distinct from, the selected topic category filters.
-13. Open the paginated paper feed.
-14. Open a paper detail view.
-15. Request a paper summary twice and confirm the first request generates a concise Ollama summary with `cached: false`, while the second request returns the saved summary with `cached: true` and does not call Ollama again.
-16. Favorite and unfavorite the paper.
-17. Open an SSE stream and verify typed events are received.
-18. Close the SSE client and confirm backend cleanup behavior.
+13. Open the paginated paper feed as the currently logged-in user and confirm it shows only papers associated with that user's tracked topics.
+14. Unsubscribe from one tracked topic or log in as a different user that does not track the same topic, then confirm the paper feed no longer shows papers that are only associated with the untracked topic.
+15. Apply keyword, topic, category, author, and date filters and confirm the results remain limited to the authenticated user's tracked-topic paper scope.
+16. Open a paper detail view for a paper in the user's tracked-topic scope.
+17. Request a paper summary twice and confirm the first request generates a concise Ollama summary with `cached: false`, while the second request returns the saved summary with `cached: true` and does not call Ollama again.
+18. Favorite and unfavorite the paper.
+19. Open an SSE stream and verify typed events are received.
+20. Close the SSE client and confirm backend cleanup behavior.
 
 ## 8. Constitution Validation Checklist
 
@@ -196,6 +198,7 @@ pnpm dev
 - arXiv fetching is isolated, scheduled once per day when enabled, non-overlapping, and throttled to 1 request per 3 seconds.
 - Tracking topics use seeded/configured arXiv category filters before fetching; paper categories are parsed and stored from arXiv metadata after fetching.
 - Paper ingestion is duplicate-safe by arXiv ID.
+- The normal paper feed is scoped through `PaperTopic -> Topic -> UserTopic` so users only see papers from topics they currently track.
 - Summarization is cache-first, provider-backed by local Ollama by default, and can use the extractive fallback provider for development without Ollama.
 - SSE uses `req.on('close')` cleanup.
 - Vitest tests cover core behavior.

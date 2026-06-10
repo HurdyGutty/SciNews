@@ -167,7 +167,7 @@ Represents a user's active tracking/subscription state for a topic. `UserTopic` 
 
 ### Paper
 
-Represents a scientific paper fetched from arXiv.
+Represents a shared scientific paper fetched from arXiv. Paper records are stored once by canonical arXiv ID and are not owned by a single user; each user's normal feed visibility is derived from the paper's topic discovery associations and that user's active topic subscriptions.
 
 **Fields**:
 
@@ -198,12 +198,14 @@ Represents a scientific paper fetched from arXiv.
 - `categories` are fetched and stored from arXiv paper metadata after retrieval; they are not the same as a topic's selected `TopicCategory` filters, although they may overlap.
 - `summary` is nullable until summarization succeeds.
 - If `summary` already exists, the summarization provider must not be called again for the same paper unless a future explicit refresh feature is added.
+- The normal authenticated paper feed must include a paper only when at least one related `PaperTopic.topicId` belongs to a `Topic` currently tracked by the requesting user through `UserTopic`.
+- Unsubscribing from or deleting a topic removes that topic from a user's feed visibility scope, while the shared `Paper` row remains available for other users or topics unless explicitly deleted.
 
 ---
 
 ### PaperTopic
 
-Represents the relationship between a paper and the topic/query that discovered it.
+Represents the relationship between a shared paper and the topic/query that discovered it. Together with `UserTopic`, this association determines which stored papers appear in each authenticated user's tracked-topic feed.
 
 **Fields**:
 
@@ -224,6 +226,7 @@ Represents the relationship between a paper and the topic/query that discovered 
 - Compound primary key: `(paperId, topicId)`.
 - Multiple topics may point to the same paper.
 - The query value may include a topic's search text plus selected category filters, such as `all:"AI agents" AND (cat:cs.AI OR cat:cs.LG)`.
+- User feed queries should traverse `PaperTopic -> Topic -> UserTopic` so users see papers from their active tracked topics and do not see papers only associated with untracked topics or another user's private topics.
 - Deleting a paper removes related `PaperTopic` rows.
 - Deleting a topic removes related `PaperTopic` rows while the paper record remains available unless explicitly deleted.
 

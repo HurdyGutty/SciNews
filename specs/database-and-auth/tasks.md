@@ -135,14 +135,14 @@
 
 ## Phase 6: User Story 4 - Browse, search, view, summarize, and favorite papers (Priority: P4)
 
-**Goal**: Authenticated users can browse/search papers, open details, generate/read cached summaries, and favorite/unfavorite papers.
+**Goal**: Authenticated users can browse/search papers from their actively tracked topics, open accessible details, generate/read cached summaries, and favorite/unfavorite papers.
 
-**Independent Test**: Seed papers, list and filter them, open detail, request summary twice, and toggle favorite state without duplicates.
+**Independent Test**: Seed papers linked to both tracked and untracked topics, list and filter them as an authenticated user, verify only papers from that user's tracked topics appear, open an accessible detail, request summary twice, and toggle favorite state without duplicates.
 
 ### Tests for User Story 4 ⚠️
 
-- [x] T048 [P] [US4] Add paper contract tests for `GET /api/papers`, `GET /api/papers/:paperId`, and `POST /api/papers/:paperId/summary` in `backend/tests/contract/paper.contract.test.ts`
-- [x] T049 [P] [US4] Add paper service unit tests for pagination, filters, detail lookup, and summary cache-first behavior in `backend/tests/unit/paper.service.test.ts`
+- [x] T048 [P] [US4] Add paper contract tests for `GET /api/papers`, `GET /api/papers/:paperId`, and `POST /api/papers/:paperId/summary` in `backend/tests/contract/paper.contract.test.ts`, including per-user tracked-topic feed scoping and non-leaking empty results for untracked `topicId` filters
+- [x] T049 [P] [US4] Add paper service unit tests for pagination, filters, tracked-topic scoping, detail lookup access rules, and summary cache-first behavior in `backend/tests/unit/paper.service.test.ts`
 - [x] T050 [P] [US4] Add summarization provider mock tests in `backend/tests/unit/summarization.service.test.ts`
 - [x] T051 [P] [US4] Add favorite contract tests for favorite, unfavorite, and list favorites in `backend/tests/contract/favorite.contract.test.ts`
 - [x] T052 [P] [US4] Add favorite service unit tests for idempotency and per-user isolation in `backend/tests/unit/favorite.service.test.ts`
@@ -150,7 +150,7 @@
 ### Implementation for User Story 4
 
 - [x] T053 [US4] Implement paper query Zod schemas in `backend/src/validators/paper.schema.ts`
-- [x] T054 [US4] Extend `backend/src/services/paper.service.ts` with paginated list, search/filter, detail, and cache-first summary operations
+- [x] T054 [US4] Extend `backend/src/services/paper.service.ts` with paginated list, search/filter, per-user tracked-topic scoping through `PaperTopic -> Topic -> UserTopic`, detail access checks, and cache-first summary operations
 - [x] T055 [US4] Implement summarization provider boundary in `backend/src/services/summarization.service.ts`
 - [x] T056 [US4] Implement paper controller in `backend/src/controllers/paper.controller.ts`
 - [x] T057 [US4] Implement paper routes in `backend/src/routes/paper.routes.ts` and register them in `backend/src/routes/index.ts`
@@ -158,7 +158,7 @@
 - [x] T059 [US4] Implement favorite controller and routes in `backend/src/controllers/favorite.controller.ts` and `backend/src/routes/favorite.routes.ts`
 - [x] T060 [P] [US4] Implement frontend paper API service in `frontend/src/services/paperApi.ts`
 - [x] T061 [P] [US4] Implement frontend favorite API service in `frontend/src/services/favoriteApi.ts`
-- [x] T062 [P] [US4] Implement paper feed, detail, and favorites pages in `frontend/src/pages/PapersPage.tsx`, `frontend/src/pages/PaperDetailPage.tsx`, and `frontend/src/pages/FavoritesPage.tsx`
+- [x] T062 [P] [US4] Implement paper feed, detail, and favorites pages in `frontend/src/pages/PapersPage.tsx`, `frontend/src/pages/PaperDetailPage.tsx`, and `frontend/src/pages/FavoritesPage.tsx`, with feed copy indicating that normal paper results come from the user's tracked topics
 
 **Checkpoint**: US4 delivers the main paper browsing, summary, and favorite value independently.
 
@@ -234,6 +234,7 @@
 - Backend validation passed: `npx vitest run --reporter=dot && npm run build` (`23` test files, `102` tests; TypeScript build successful).
 - Frontend validation passed: `npx vitest run --reporter=dot && npm run build` (`9` test files, `32` tests; production build successful).
 - Phase 6 hardening added summary-cache validity checks so blank summaries regenerate, plus full paper feed filters for keyword, topic, category, author, and publication date range.
+- Phase 6 scope clarification updated the paper feed requirement: normal users should see only papers associated with topics they currently track, enforced through `PaperTopic -> Topic -> UserTopic`; filters must not leak untracked or another user's private-topic papers.
 - Phase 7 hardening aligned `fetch.completed` SSE payloads with the contract, added frontend SSE hook coverage, and made SSE cleanup robust to failed writes/closed responses.
 - Phase 9 hardening added explicit frontend `ErrorBoundary` fallback coverage.
 - Local AI summarization now defaults to Ollama using `qwen2.5:1.5b` from `docker-compose.ai.yml`; `AI_DOCKER_SETUP.md` documents startup, health checks, cache-first summary behavior, provider warm-up, troubleshooting, and the `extractive` offline fallback.

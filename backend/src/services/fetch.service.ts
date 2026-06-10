@@ -8,6 +8,7 @@ import { sseService, type SseService } from './sse.service.js';
 const trackedTopicSelect = {
     id: true,
     name: true,
+    query: true,
     categories: {
         select: { categoryCode: true },
         orderBy: { categoryCode: 'asc' }
@@ -55,7 +56,7 @@ export class FetchService {
         const results: FetchTrackedTopicResult[] = [];
         for (const topic of topics) {
             try {
-                results.push(await this.fetchForTopic(topic.id, buildArxivTopicQuery(topic.name, topic.categories.map((category) => category.categoryCode)), maxResults));
+                results.push(await this.fetchForTopic(topic.id, buildArxivTopicQuery(topic.query, topic.categories.map((category) => category.categoryCode)), maxResults));
             } catch (error) {
                 results.push(this.toFetchFailure(topic.id, error));
             }
@@ -116,12 +117,17 @@ export class FetchService {
 export function buildArxivTopicQuery(query: string, categoryCodes: string[] = []): string {
     const normalizedQuery = query.trim().replace(/\s+/g, ' ');
     const uniqueCategoryCodes = [...new Set(categoryCodes.map((code) => code.trim()).filter(Boolean))];
+    const textQuery = `"${escapeArxivPhrase(normalizedQuery)}"`;
 
     if (uniqueCategoryCodes.length === 0) {
-        return normalizedQuery;
+        return textQuery;
     }
 
-    return `${normalizedQuery} AND (${uniqueCategoryCodes.map((categoryCode) => `cat:${categoryCode}`).join(' OR ')})`;
+    return `${textQuery} AND (${uniqueCategoryCodes.map((categoryCode) => `cat:${categoryCode}`).join(' OR ')})`;
+}
+
+function escapeArxivPhrase(value: string): string {
+    return value.replace(/"/g, '\\"');
 }
 
 export const fetchService = new FetchService();

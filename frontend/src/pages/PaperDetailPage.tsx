@@ -199,10 +199,8 @@ export function PaperDetailPage() {
                 )}
             </section>
 
-            <InsightsPanel paperId={paper.id} refreshKey={insightRefreshKey} />
-
-            <div className="mt-6 flex flex-wrap gap-3 text-sm">
-                <a className="rounded-lg border border-slate-700 px-3 py-2 text-cyan-200 hover:border-cyan-400" href={paper.sourceLink} target="_blank" rel="noreferrer">
+            <div className="mt-4 flex flex-wrap gap-3 text-sm">
+                <a className="rounded-lg border border-slate-700 px-3 py-2 text-cyan-200 hover:border-cyan-400" href={paper.sourceLink} target="_blank" rel="noreferrer" title={paper.sourceLink}>
                     View on arXiv
                 </a>
                 {paper.pdfLink ? (
@@ -211,6 +209,8 @@ export function PaperDetailPage() {
                     </a>
                 ) : null}
             </div>
+
+            <InsightsPanel paperId={paper.id} refreshKey={insightRefreshKey} />
         </article>
     );
 }

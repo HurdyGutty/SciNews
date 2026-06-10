@@ -136,46 +136,58 @@ export function PapersPage() {
                 </div>
             </div>
 
-            <form className="mt-6 grid gap-3 md:grid-cols-6" onSubmit={handleSearch}>
-                <input
-                    className="rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-slate-100"
-                    value={filters.keyword}
-                    onChange={(event) => setFilters((current) => ({ ...current, keyword: event.target.value }))}
-                    placeholder="Search title or abstract"
-                />
-                <input
-                    className="rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-slate-100"
-                    value={filters.topicId}
-                    onChange={(event) => setFilters((current) => ({ ...current, topicId: event.target.value }))}
-                    placeholder="Topic ID"
-                />
-                <input
-                    className="rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-slate-100"
-                    value={filters.category}
-                    onChange={(event) => setFilters((current) => ({ ...current, category: event.target.value }))}
-                    placeholder="Category, e.g. cs.AI"
-                />
-                <input
-                    className="rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-slate-100"
-                    value={filters.author}
-                    onChange={(event) => setFilters((current) => ({ ...current, author: event.target.value }))}
-                    placeholder="Author"
-                />
-                <input
-                    className="rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-slate-100"
-                    type="date"
-                    aria-label="Published from"
-                    value={filters.publishedFrom}
-                    onChange={(event) => setFilters((current) => ({ ...current, publishedFrom: event.target.value }))}
-                />
-                <input
-                    className="rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-slate-100"
-                    type="date"
-                    aria-label="Published to"
-                    value={filters.publishedTo}
-                    onChange={(event) => setFilters((current) => ({ ...current, publishedTo: event.target.value }))}
-                />
-                <button className="rounded-lg bg-cyan-400 px-4 py-2 font-semibold text-slate-950 disabled:cursor-not-allowed disabled:opacity-60" type="submit" disabled={isLoading}>
+            <form className="mt-6 grid gap-4" onSubmit={handleSearch}>
+                <div className="mx-auto grid w-full max-w-5xl gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <input
+                        className="rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-slate-100"
+                        value={filters.keyword}
+                        onChange={(event) => setFilters((current) => ({ ...current, keyword: event.target.value }))}
+                        placeholder="Search title or abstract"
+                    />
+                    <input
+                        className="rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-slate-100"
+                        value={filters.topicId}
+                        onChange={(event) => setFilters((current) => ({ ...current, topicId: event.target.value }))}
+                        placeholder="Topic ID"
+                    />
+                    <input
+                        className="rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-slate-100"
+                        value={filters.category}
+                        onChange={(event) => setFilters((current) => ({ ...current, category: event.target.value }))}
+                        placeholder="Category, e.g. cs.AI"
+                    />
+                    <input
+                        className="rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-slate-100"
+                        value={filters.author}
+                        onChange={(event) => setFilters((current) => ({ ...current, author: event.target.value }))}
+                        placeholder="Author"
+                    />
+                </div>
+                <div className="mx-auto grid w-full max-w-3xl gap-2 rounded-lg border border-slate-800 bg-slate-950/60 p-3 sm:grid-cols-[auto_minmax(0,1fr)_auto_minmax(0,1fr)] sm:items-center">
+                    <label className="text-sm font-medium text-slate-300" htmlFor="published-from">
+                        Publish date from:
+                    </label>
+                    <input
+                        id="published-from"
+                        className="rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-slate-100"
+                        type="date"
+                        aria-label="Publish date from"
+                        value={filters.publishedFrom}
+                        onChange={(event) => setFilters((current) => ({ ...current, publishedFrom: event.target.value }))}
+                    />
+                    <label className="text-sm font-medium text-slate-300" htmlFor="published-to">
+                        to
+                    </label>
+                    <input
+                        id="published-to"
+                        className="rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-slate-100"
+                        type="date"
+                        aria-label="Publish date to"
+                        value={filters.publishedTo}
+                        onChange={(event) => setFilters((current) => ({ ...current, publishedTo: event.target.value }))}
+                    />
+                </div>
+                <button className="justify-self-center rounded-lg bg-cyan-400 px-6 py-2 font-semibold text-slate-950 disabled:cursor-not-allowed disabled:opacity-60" type="submit" disabled={isLoading}>
                     {isLoading ? 'Searching...' : 'Search'}
                 </button>
             </form>

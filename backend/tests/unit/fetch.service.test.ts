@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { FetchService } from '../../src/services/fetch.service.js';
+import { buildArxivTopicQuery, FetchService } from '../../src/services/fetch.service.js';
 
 const topics = [
-    { id: 'topic-1', name: 'AI', categories: [] },
-    { id: 'topic-2', name: 'Robotics', categories: [] }
+    { id: 'topic-1', name: 'AI', query: 'artificial intelligence', categories: [] },
+    { id: 'topic-2', name: 'Robotics', query: 'robot learning', categories: [{ categoryCode: 'cs.AI' }, { categoryCode: 'cs.RO' }] }
 ];
 
 function createService() {
@@ -57,7 +57,10 @@ describe('FetchService', () => {
             { topicId: 'topic-2', status: 'completed', fetchedCount: 1, createdCount: 1, deduplicatedCount: 0 }
         ]);
         expect(arxiv.search).toHaveBeenCalledTimes(2);
+        expect(arxiv.search).toHaveBeenNthCalledWith(1, { query: '"artificial intelligence"', topicId: 'topic-1', maxResults: 1 });
+        expect(arxiv.search).toHaveBeenNthCalledWith(2, { query: '"robot learning" AND (cat:cs.AI OR cat:cs.RO)', topicId: 'topic-2', maxResults: 1 });
         expect(papers.ingestPaper).toHaveBeenCalledTimes(1);
+        expect(papers.ingestPaper).toHaveBeenCalledWith(expect.objectContaining({ topicId: 'topic-2', query: '"robot learning" AND (cat:cs.AI OR cat:cs.RO)' }));
         expect(events.broadcast).toHaveBeenCalledWith('fetch.failed', {
             topicId: 'topic-1',
             code: 'UPSTREAM_ERROR',
@@ -69,5 +72,10 @@ describe('FetchService', () => {
             createdCount: 1,
             deduplicatedCount: 0
         });
+    });
+
+    it('builds category-aware arXiv topic queries from normalized topic query text', () => {
+        expect(buildArxivTopicQuery('  AI   agents  ', ['cs.LG', 'cs.AI', 'cs.LG'])).toBe('"AI agents" AND (cat:cs.LG OR cat:cs.AI)');
+        expect(buildArxivTopicQuery('Machine Learning')).toBe('"Machine Learning"');
     });
 });

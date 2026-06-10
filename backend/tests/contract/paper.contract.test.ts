@@ -15,6 +15,7 @@ type MockUser = {
 type MockTopic = {
     id: string;
     name: string;
+    users: { userId: string }[];
 };
 
 type MockPaper = {
@@ -29,7 +30,7 @@ type MockPaper = {
     summary: string | null;
     createdAt: Date;
     updatedAt: Date;
-    topics: { topic: MockTopic }[];
+    topics: { topicId: string; topic: MockTopic }[];
     favoritedBy: { userId: string }[];
 };
 
@@ -43,21 +44,41 @@ const summarize = vi.fn(async ({ abstract }: { paperId: string; abstract: string
     summary: `Generated summary: ${abstract.slice(0, 24)}`
 }));
 
-function matchesPaperWhere(paper: MockPaper, where: Record<string, unknown> = {}) {
+function matchesPaperWhere(paper: MockPaper, where: Record<string, unknown> = {}): boolean {
+    if (Array.isArray(where.AND)) {
+        return where.AND.every((filter) => matchesPaperWhere(paper, filter as Record<string, unknown>));
+    }
+
+    const id = typeof where.id === 'string' ? where.id : undefined;
     const keyword = where.OR && Array.isArray(where.OR) ? String((where.OR[0] as { title?: { contains?: string } }).title?.contains ?? '').toLowerCase() : undefined;
-    const topicId = (where.topics as { some?: { topicId?: string } } | undefined)?.some?.topicId;
+    const topicFilter = (where.topics as { some?: { topicId?: string; topic?: { users?: { some?: { userId?: string } } } } } | undefined)?.some;
     const category = (where.categories as { has?: string } | undefined)?.has;
     const author = (where.authors as { path?: string[]; string_contains?: string } | undefined)?.string_contains?.toLowerCase();
     const publishDate = where.publishDate as { gte?: Date; lte?: Date } | undefined;
 
     return (
+        (!id || paper.id === id) &&
         (!keyword || paper.title.toLowerCase().includes(keyword) || paper.abstract.toLowerCase().includes(keyword)) &&
-        (!topicId || paper.topics.some(({ topic }) => topic.id === topicId)) &&
+        (!topicFilter || paper.topics.some(({ topicId, topic }) =>
+            (!topicFilter.topicId || topicId === topicFilter.topicId) &&
+            (!topicFilter.topic?.users?.some?.userId || topic.users.some((user) => user.userId === topicFilter.topic?.users?.some?.userId))
+        )) &&
         (!category || paper.categories.includes(category)) &&
         (!author || paper.authors.some((item) => item.toLowerCase().includes(author))) &&
         (!publishDate?.gte || paper.publishDate >= publishDate.gte) &&
         (!publishDate?.lte || paper.publishDate <= publishDate.lte)
     );
+}
+
+function applyPaperInclude(paper: MockPaper, include?: { topics?: { where?: { topic?: { users?: { some?: { userId?: string } } } } }; favoritedBy?: { where?: { userId?: string } } }) {
+    const topicUserId = include?.topics?.where?.topic?.users?.some?.userId;
+    const favoriteUserId = include?.favoritedBy?.where?.userId;
+
+    return {
+        ...paper,
+        topics: topicUserId ? paper.topics.filter(({ topic }) => topic.users.some((user) => user.userId === topicUserId)) : paper.topics,
+        favoritedBy: favoriteUserId ? paper.favoritedBy.filter((favorite) => favorite.userId === favoriteUserId) : paper.favoritedBy
+    };
 }
 
 vi.mock('../../src/models/prisma.js', () => ({
@@ -66,14 +87,19 @@ vi.mock('../../src/models/prisma.js', () => ({
             findUnique: vi.fn(async ({ where }) => users.find((user) => user.id === where.id) ?? null)
         },
         paper: {
-            findMany: vi.fn(async ({ where = {}, skip = 0, take = 20 } = {}) =>
+            findMany: vi.fn(async ({ where = {}, include, skip = 0, take = 20 } = {}) =>
                 papers
                     .filter((paper) => matchesPaperWhere(paper, where))
                     .sort((left, right) => right.publishDate.getTime() - left.publishDate.getTime())
+                    .map((paper) => applyPaperInclude(paper, include))
                     .slice(skip, skip + take)
             ),
             count: vi.fn(async ({ where = {} } = {}) => papers.filter((paper) => matchesPaperWhere(paper, where)).length),
             findUnique: vi.fn(async ({ where }) => papers.find((paper) => paper.id === where.id) ?? null),
+            findFirst: vi.fn(async ({ where = {}, include } = {}) => {
+                const paper = papers.find((item) => matchesPaperWhere(item, where));
+                return paper ? applyPaperInclude(paper, include) : null;
+            }),
             update: vi.fn(async ({ where, data }) => {
                 const paper = papers.find((item) => item.id === where.id)!;
                 Object.assign(paper, data, { updatedAt: now });
@@ -141,13 +167,13 @@ describe('paper API contract', () => {
                 abstract: 'Original arXiv abstract text about agentic scientific discovery.',
                 authors: ['Alice Nguyen', 'Bob Tran'],
                 categories: ['cs.AI', 'cs.LG'],
-                publishDate: new Date('2026-05-01T00:00:00.000Z'),
+                publishDate: new Date('2026-05-01T12:30:00.000Z'),
                 sourceLink: 'https://arxiv.org/abs/2401.12345',
                 pdfLink: 'https://arxiv.org/pdf/2401.12345',
                 summary: null,
                 createdAt: now,
                 updatedAt: now,
-                topics: [{ topic: { id: 'topic-1', name: 'Machine Learning' } }],
+                topics: [{ topicId: 'topic-1', topic: { id: 'topic-1', name: 'Machine Learning', users: [{ userId: 'user-1' }] } }],
                 favoritedBy: []
             },
             {
@@ -162,7 +188,7 @@ describe('paper API contract', () => {
                 summary: 'Cached chemistry summary.',
                 createdAt: now,
                 updatedAt: now,
-                topics: [{ topic: { id: 'topic-2', name: 'Chemistry' } }],
+                topics: [{ topicId: 'topic-2', topic: { id: 'topic-2', name: 'Chemistry', users: [{ userId: 'other-user' }] } }],
                 favoritedBy: [{ userId: 'user-1' }]
             }
         );
@@ -193,18 +219,40 @@ describe('paper API contract', () => {
         });
     });
 
-    it('returns paper detail by id with abstract and timestamps', async () => {
-        const response = await api().get('/api/papers/2401.67890').set('Authorization', authHeader());
+    it('treats date-only paper search ranges as inclusive from that date to that date', async () => {
+        const sameDay = await api()
+            .get('/api/papers?page=1&pageSize=10&publishedFrom=2026-05-01&publishedTo=2026-05-01')
+            .set('Authorization', authHeader());
+        const previousDay = await api()
+            .get('/api/papers?page=1&pageSize=10&publishedFrom=2026-04-30&publishedTo=2026-04-30')
+            .set('Authorization', authHeader());
+
+        expect(sameDay.status).toBe(200);
+        expect(sameDay.body.items).toHaveLength(1);
+        expect(sameDay.body.items[0]).toMatchObject({ id: '2401.12345' });
+        expect(previousDay.status).toBe(200);
+        expect(previousDay.body.items).toHaveLength(0);
+    });
+
+    it('returns paper detail by id with abstract and timestamps inside tracked-topic scope', async () => {
+        const response = await api().get('/api/papers/2401.12345').set('Authorization', authHeader());
 
         expect(response.status).toBe(200);
         expect(response.body.paper).toMatchObject({
-            id: '2401.67890',
-            abstract: 'A chemistry paper with a cached summary.',
-            summary: 'Cached chemistry summary.',
-            isFavorited: true,
-            topics: [{ id: 'topic-2', name: 'Chemistry' }]
+            id: '2401.12345',
+            abstract: 'Original arXiv abstract text about agentic scientific discovery.',
+            summary: null,
+            isFavorited: false,
+            topics: [{ id: 'topic-1', name: 'Machine Learning' }]
         });
         expect(response.body.paper.createdAt).toBe(now.toISOString());
+    });
+
+    it('hides paper details outside the authenticated user tracked-topic scope', async () => {
+        const response = await api().get('/api/papers/2401.67890').set('Authorization', authHeader());
+
+        expect(response.status).toBe(404);
+        expect(response.body.error.code).toBe('NOT_FOUND');
     });
 
     it('generates a missing summary once and returns cached summaries afterwards', async () => {
