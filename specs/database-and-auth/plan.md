@@ -67,6 +67,8 @@ backend/
 ├── prisma/
 │   └── schema.prisma
 ├── src/
+│   ├── config/
+│   │   └── env.ts
 │   ├── controllers/
 │   │   ├── auth.controller.ts
 │   │   ├── topic.controller.ts
@@ -158,8 +160,9 @@ Below is the planned Prisma schema modeling users, topics, papers, topic-paper a
 
 ```prisma
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 generator client {
@@ -211,12 +214,19 @@ model Topic {
   categories     TopicCategory[]
   papers         PaperTopic[]
 
+  // PostgreSQL 15+ migration recreates this backing index with NULLS NOT DISTINCT
+  // so curated topics with createdByUserId = NULL are unique by normalizedName and visibility.
+  @@unique([normalizedName, visibility, createdByUserId])
   @@index([visibility])
   @@index([createdByUserId])
-  @@unique([visibility, normalizedName])
-  @@unique([createdByUserId, normalizedName])
   @@map("topics")
 }
+
+// The topic compound uniqueness declaration is backed by a manual PostgreSQL 15+
+// migration that recreates the generated index with NULLS NOT DISTINCT. Prisma
+// schema syntax cannot directly express this index option, so the committed
+// migration ensures curated topics with createdByUserId = NULL are still unique
+// by normalized name and visibility, while user-private topics remain unique per owner.
 
 /// Known arXiv category taxonomy available as selectable topic filters.
 model ArxivCategory {

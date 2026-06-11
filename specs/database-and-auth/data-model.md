@@ -80,7 +80,7 @@ Represents a research tracking definition/query. A topic may be a shared curated
 
 - Topic names must be trimmed before persistence.
 - Topic queries must be trimmed before persistence and non-empty unless explicitly derived from the name.
-- `normalizedName` must prevent accidental duplicates within the relevant scope. Curated topics must be globally unique; private topics must be unique for their owner.
+- `normalizedName` must prevent accidental duplicates within the relevant scope. Curated topics must be globally unique; private topics must be unique for their owner. The database enforces this with the compound topic uniqueness key plus a PostgreSQL 15+ `NULLS NOT DISTINCT` migration so curated topics with `createdByUserId = NULL` are treated as duplicates when the normalized name and visibility match.
 - Normal users can create, update, and delete only their own private topics.
 - Curated topics can be created, updated, and deleted only by admins.
 - User-created tracking topics should select at least one allowed arXiv category unless the system is explicitly configured to allow broad query-only topics.
@@ -338,6 +338,6 @@ SSE connection: opened -> events streamed -> closed/cleaned up
 - `User`, `Topic`, `ArxivCategory`, `TopicCategory`, `Paper`, `UserTopic`, `PaperTopic`, and `Favorite` map directly to Prisma models in `plan.md`.
 - `Topic.visibility` can be represented with a Prisma enum such as `TopicVisibility { CURATED USER_PRIVATE }`.
 - `Topic.createdByUserId` should be nullable to support curated topics with no user owner.
-- Topic duplicate constraints should account for scope: curated topics are globally unique by normalized name; private topics are unique per owner by normalized name.
+- Topic duplicate constraints should account for scope: curated topics are globally unique by normalized name; private topics are unique per owner by normalized name. The Prisma model keeps the compound uniqueness declaration, and a manual PostgreSQL 15+ migration recreates the backing index with `NULLS NOT DISTINCT` because Prisma schema syntax cannot directly express that index option.
 - `SSE Event` is a contract/runtime concept and is not persisted for the initial release.
 - `Recommendation/Analytics Result` is a derived concept and can be materialized later if advanced features require persistence.

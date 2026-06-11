@@ -49,6 +49,8 @@ model Topic {
   categories      TopicCategory[]
   papers          PaperTopic[]
 
+  // PostgreSQL 15+ migration recreates this backing index with NULLS NOT DISTINCT
+  // so curated topics with createdByUserId = NULL are unique by normalizedName and visibility.
   @@unique([normalizedName, visibility, createdByUserId])
   @@index([visibility])
   @@index([createdByUserId])
