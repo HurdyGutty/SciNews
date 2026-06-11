@@ -47,6 +47,10 @@ export function createTopic(input: TopicInput): Promise<{ topic: Topic }> {
     return apiClient.post('/topics', input);
 }
 
+export function createCuratedTopic(input: TopicInput): Promise<{ topic: Topic }> {
+    return apiClient.post('/topics/curated', input);
+}
+
 export function updateTopic(topicId: string, input: TopicInput): Promise<{ topic: Topic }> {
     return apiClient.patch(`/topics/${topicId}`, input);
 }
