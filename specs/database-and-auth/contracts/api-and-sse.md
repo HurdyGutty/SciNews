@@ -471,6 +471,11 @@ Creates a shared curated topic that normal users may subscribe to but cannot edi
         "code": "cs.LG",
         "label": "Machine Learning",
         "group": "Computer Science"
+      },
+      {
+        "code": "stat.ML",
+        "label": "Machine Learning",
+        "group": "Statistics"
       }
     ],
     "isSubscribed": false,
@@ -603,7 +608,7 @@ Unsubscribing changes active tracking state but does not delete the topic itself
 
 ## Paper Contracts
 
-All paper endpoints require authentication. Normal user paper access is scoped to the authenticated user's active tracked topics unless a narrower or explicitly documented access rule is stated. A paper is in a user's tracked-topic scope when it has at least one `PaperTopic` association whose `Topic` has a matching `UserTopic` subscription for the current user.
+All paper endpoints require authentication. Normal user paper list and detail access is scoped to the authenticated user's active tracked topics unless a narrower or explicitly documented access rule is stated. A paper is in a user's tracked-topic scope when it has at least one `PaperTopic` association whose `Topic` has a matching `UserTopic` subscription for the current user. Summary generation is an explicitly documented exception: any authenticated user may generate or read the cached summary for any existing stored paper by ID.
 
 ### List Papers
 
@@ -665,6 +670,55 @@ GET /api/papers?page=1&pageSize=20&keyword=agent&topicId=topic_123&category=cs.A
 
 No matches, no tracked topics, or filters outside the user's tracked-topic scope return an empty `items` array with `200 OK`.
 
+### Trigger Manual Paper Fetch
+
+```http
+POST /api/papers/fetch?maxResults=1
+```
+
+**Auth**: Required admin role
+
+Triggers an admin-only fetch cycle for local smoke testing. The automatic scheduler remains controlled by `ARXIV_FETCH_ENABLED`; this endpoint is a manual operational path and must still use the same arXiv service throttling, category-aware query construction, and duplicate-safe paper ingestion rules as scheduled fetches.
+
+**Query Parameters**:
+
+| Name | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `maxResults` | integer | No | Optional positive integer forwarded to each arXiv topic query; useful for local smoke tests such as `maxResults=1` |
+
+**Success `202 Accepted`**:
+
+```json
+{
+  "results": [
+    {
+      "topicId": "topic_123",
+      "status": "completed",
+      "fetchedCount": 10,
+      "createdCount": 3,
+      "deduplicatedCount": 7
+    },
+    {
+      "topicId": "topic_456",
+      "status": "failed",
+      "code": "UPSTREAM_ERROR",
+      "message": "Unable to fetch papers from arXiv."
+    }
+  ]
+}
+```
+
+**Behavior**:
+
+- Only topics with at least one active `UserTopic` subscriber are fetched.
+- Each topic query combines the topic search text with selected category filters, such as `"AI agents" AND (cat:cs.AI OR cat:cs.LG)`.
+- Per-topic failures are returned in the `results` array with `status: "failed"`; successful topics emit `fetch.completed`, and failed topics emit `fetch.failed`.
+
+**Errors**:
+
+- `400 VALIDATION_ERROR` if `maxResults` is not a single positive integer.
+- `403 FORBIDDEN` if the authenticated user is not an admin.
+
 ### Get Paper Detail
 
 ```http
@@ -725,6 +779,7 @@ POST /api/papers/:paperId/summary
 
 **Behavior**:
 
+- Any authenticated user may generate or read the cached summary for any existing stored paper by ID. Unlike paper list and detail retrieval, this endpoint is not scoped to the user's currently tracked topics.
 - If `Paper.summary` exists and is valid, return it with `cached: true`.
 - If missing, call the summarization service, store the result, return it with `cached: false`, and emit `paper.summarized`.
 - Controllers must not call external model clients directly.

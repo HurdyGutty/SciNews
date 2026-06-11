@@ -12,7 +12,7 @@
 
 ### User Story 1 - Register, log in, and access a protected account (Priority: P1)
 
-A visitor creates an account with a username, email, and strong password, receives an authenticated session, and can later log in with email to access their authenticated profile so they can use personalized topic tracking and favorite-paper features.
+A visitor creates an account with a username, email, and strong password, receives a JWT Bearer access token, and can later log in with email to access their authenticated profile so they can use personalized topic tracking and favorite-paper features.
 
 **Why this priority**: Authentication is the required foundation for all user-specific capabilities, including tracked topics, favorites, notifications, and personalized feeds.
 
@@ -20,8 +20,8 @@ A visitor creates an account with a username, email, and strong password, receiv
 
 **Acceptance Scenarios**:
 
-1. **Given** an unregistered visitor with a unique username and email, **When** they submit valid registration details with a strong password, **Then** the system creates exactly one user account and returns an authenticated session or token with safe user profile fields without returning password data.
-2. **Given** an existing user, **When** they log in with a valid email and password, **Then** the system returns an authenticated session or token and safe user profile fields.
+1. **Given** an unregistered visitor with a unique username and email, **When** they submit valid registration details with a strong password, **Then** the system creates exactly one user account and returns a JWT Bearer access token with safe user profile fields without returning password data.
+2. **Given** an existing user, **When** they log in with a valid email and password, **Then** the system returns a JWT Bearer access token and safe user profile fields.
 3. **Given** an unauthenticated request, **When** the visitor attempts to access the current-user profile, **Then** the system rejects the request as unauthorized.
 4. **Given** a registration request with a duplicate username or email, **When** the visitor submits the form, **Then** the system rejects it with a client-friendly conflict response.
 
@@ -90,7 +90,7 @@ An authenticated user keeps the web application open and receives real-time upda
 **Acceptance Scenarios**:
 
 1. **Given** an authenticated client subscribed to real-time updates, **When** a new paper is stored, **Then** the system sends a machine-readable SSE event.
-2. **Given** an authenticated client subscribed to real-time updates, **When** a paper summary is completed, **Then** the system sends a summary-completed SSE event.
+2. **Given** an authenticated client subscribed to real-time updates, **When** a paper summary is completed, **Then** the system sends a `paper.summarized` SSE event.
 3. **Given** a client disconnects from SSE, **When** the connection closes, **Then** the server clears listeners, timers, and connection resources for that client.
 
 ---
@@ -162,7 +162,7 @@ An authenticated user receives related-paper recommendations, duplicate or near-
 - **FR-024**: Users MUST be able to favorite and unfavorite papers.
 - **FR-025**: System MUST prevent duplicate favorite records for the same user and paper.
 - **FR-026**: System MUST cascade cleanup favorite and subscription records when their parent user, topic, or paper is deleted, while preserving papers when topics are deleted.
-- **FR-027**: System MUST provide SSE updates for paper-created, paper-summarized, and fetch-completed events.
+- **FR-027**: System MUST provide SSE updates for `paper.created`, `paper.summarized`, `fetch.completed`, and `fetch.failed` events.
 - **FR-028**: System MUST explicitly clean up SSE listeners, timers, and connection resources when clients disconnect.
 - **FR-029**: System SHOULD support related-paper recommendations based on shared authors, topics, categories, or similarity signals.
 - **FR-030**: System SHOULD support duplicate or near-duplicate paper detection.
@@ -200,7 +200,7 @@ An authenticated user receives related-paper recommendations, duplicate or near-
 
 - The application is a web system with a decoupled React SPA frontend and Express TypeScript backend.
 - PostgreSQL is the durable data store and Prisma is the ORM for schema migrations and type-safe data access.
-- Authentication will use JWT access tokens or HTTP-only session cookies; the exact transport can be finalized during implementation planning without changing user-visible behavior.
+- Authentication uses JWT Bearer access tokens for the initial release.
 - arXiv is the primary external paper source for the initial release.
 - The arXiv category taxonomy used for topic filters is seeded or configured as a known allowed list; the system does not need to dynamically download the taxonomy before every fetch.
 - User-selected topic category filters constrain search queries before fetching, while actual paper categories are stored from arXiv metadata after fetching.

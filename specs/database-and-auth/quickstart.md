@@ -30,15 +30,15 @@ SUMMARIZATION_PROVIDER="ollama"
 OLLAMA_BASE_URL="http://localhost:11434"
 OLLAMA_MODEL="qwen2.5:1.5b"
 OLLAMA_TIMEOUT_MS="30000"
-ARXIV_FETCH_ENABLED="true"
+ARXIV_FETCH_ENABLED="false"
 ARXIV_FETCH_INTERVAL_MS="86400000"
 ARXIV_FETCH_RUN_IMMEDIATELY="false"
 ARXIV_FETCH_MAX_RESULTS="25"
 ```
 
-If the implementation chooses HTTP-only session cookies instead of Bearer tokens, add the required session secret and cookie configuration variables during implementation.
+Authentication uses JWT Bearer access tokens for the initial release. Keep `JWT_SECRET` set to a non-empty local development value and send protected API requests with `Authorization: Bearer <token>`.
 
-`ARXIV_FETCH_ENABLED="true"` starts the daily scheduler with the backend. Keep `ARXIV_FETCH_RUN_IMMEDIATELY="false"` during local development unless you intentionally want a fetch cycle every time the backend starts. Repeated startup fetches plus manual fetches can cause arXiv to return `429 Rate exceeded`.
+`ARXIV_FETCH_ENABLED="false"` is recommended for local development and matches `backend/.env.example` so the backend does not automatically call arXiv every time it starts. Set it to `"true"` only when intentionally validating the daily scheduler. Keep `ARXIV_FETCH_RUN_IMMEDIATELY="false"` unless you intentionally want a fetch cycle every time the backend starts. Repeated startup fetches plus manual fetches can cause arXiv to return `429 Rate exceeded`.
 
 `SUMMARIZATION_PROVIDER="ollama"` is the default smart-summary provider. It calls a local Ollama server at `OLLAMA_BASE_URL`, uses the configured `OLLAMA_MODEL`, and times out after `OLLAMA_TIMEOUT_MS`. For development without Ollama, set `SUMMARIZATION_PROVIDER="extractive"` to use the deterministic first-sentence fallback provider instead.
 
@@ -171,7 +171,7 @@ pnpm dev
 6. Confirm the private topic is automatically tracked, appears in the tracked-topic list, can be unsubscribed/resubscribed idempotently, and cannot create duplicate `UserTopic` records.
 7. Confirm normal users can subscribe/unsubscribe to curated topics but cannot edit or delete curated topics.
 8. Log in as the seeded admin user and confirm admins can create/update/delete curated topics with selected arXiv category filters.
-9. Confirm the backend daily arXiv scheduler is enabled with `ARXIV_FETCH_ENABLED="true"` and `ARXIV_FETCH_INTERVAL_MS="86400000"`.
+9. If validating the automatic scheduler, set `ARXIV_FETCH_ENABLED="true"` and confirm the backend daily arXiv scheduler uses `ARXIV_FETCH_INTERVAL_MS="86400000"`. Otherwise, keep `ARXIV_FETCH_ENABLED="false"` for local development and use the admin manual fetch path below.
 10. For local smoke testing, log in as the seeded admin user and open the frontend **Papers** page. Click **Admin fetch papers** to trigger `POST /api/papers/fetch?maxResults=1` with the current admin Bearer token.
    - Alternative API-only path: call `POST /api/papers/fetch?maxResults=1` manually with `Authorization: Bearer <admin-token>`.
    - Fetching only runs for topics that have at least one subscriber, so make sure at least one curated or private topic is subscribed/tracked first.
