@@ -14,7 +14,7 @@ Implement the database and authentication foundation for SciNews. The feature de
 
 **Language/Version**: TypeScript on Node.js LTS for backend; TypeScript for frontend
 
-**Primary Dependencies**: Express.js, Prisma ORM, Zod, bcrypt or equivalent password hashing, JWT or HTTP-only session support, arXiv API/XML parsing utilities, local Ollama summarization client abstraction with extractive fallback, React, Vite, React Router, React Hook Form, Tailwind CSS
+**Primary Dependencies**: Express.js, Prisma ORM, Zod, bcrypt or equivalent password hashing, JWT Bearer access-token support, arXiv API/XML parsing utilities, local Ollama summarization client abstraction with extractive fallback, React, Vite, React Router, React Hook Form, Tailwind CSS
 
 **Storage**: PostgreSQL via Prisma schema and migrations
 
@@ -70,35 +70,48 @@ backend/
 │   ├── controllers/
 │   │   ├── auth.controller.ts
 │   │   ├── topic.controller.ts
+│   │   ├── arxiv-category.controller.ts
 │   │   ├── paper.controller.ts
 │   │   ├── favorite.controller.ts
+│   │   ├── insight.controller.ts
+│   │   ├── http.ts
 │   │   └── sse.controller.ts
 │   ├── services/
 │   │   ├── auth.service.ts
 │   │   ├── topic.service.ts
+│   │   ├── arxiv-category.service.ts
 │   │   ├── paper.service.ts
 │   │   ├── favorite.service.ts
 │   │   ├── arxiv.service.ts
 │   │   ├── fetch.service.ts
 │   │   ├── fetch-scheduler.service.ts
 │   │   ├── summarization.service.ts
+│   │   ├── recommendation.service.ts
+│   │   ├── similarity.service.ts
+│   │   ├── analytics.service.ts
+│   │   ├── errors.ts
 │   │   └── sse.service.ts
 │   ├── models/
 │   │   └── prisma.ts
 │   ├── validators/
 │   │   ├── auth.schema.ts
 │   │   ├── topic.schema.ts
-│   │   └── paper.schema.ts
+│   │   ├── paper.schema.ts
+│   │   └── insight.schema.ts
 │   ├── routes/
 │   │   ├── auth.routes.ts
 │   │   ├── topic.routes.ts
+│   │   ├── arxiv-category.routes.ts
 │   │   ├── paper.routes.ts
 │   │   ├── favorite.routes.ts
+│   │   ├── insight.routes.ts
 │   │   ├── sse.routes.ts
 │   │   └── index.ts
 │   ├── middleware/
+│   │   ├── validate.middleware.ts
 │   │   ├── auth.middleware.ts
 │   │   └── error.middleware.ts
+│   ├── app.ts
 │   └── server.ts
 └── tests/
     ├── contract/
@@ -121,7 +134,7 @@ frontend/
 
 Research must resolve these decisions before final design artifacts:
 
-- Authentication transport: JWT bearer token vs HTTP-only session cookie.
+- Authentication transport: JWT Bearer access tokens for the initial release.
 - Password hashing configuration: bcrypt or equivalent settings.
 - arXiv category taxonomy strategy: seeded/configured category list for topic filters vs dynamically discovering categories.
 - Canonical arXiv ID format: whether version suffixes are stripped for deduplication.
@@ -314,11 +327,17 @@ model Favorite {
 | `POST` | `/api/topics/:topicId/subscribe` | Subscribe | Yes |
 | `DELETE` | `/api/topics/:topicId/subscribe` | Unsubscribe | Yes |
 | `GET` | `/api/papers` | Paginated paper feed/search | Yes |
+| `POST` | `/api/papers/fetch` | Admin manual fetch trigger for local smoke testing | Admin |
 | `GET` | `/api/papers/:paperId` | Paper detail | Yes |
+| `POST` | `/api/papers/:paperId/summary` | Generate or read cached paper summary | Yes |
 | `POST` | `/api/papers/:paperId/favorite` | Favorite paper | Yes |
 | `DELETE` | `/api/papers/:paperId/favorite` | Unfavorite paper | Yes |
 | `GET` | `/api/favorites` | User favorites | Yes |
 | `GET` | `/api/sse` | SSE stream | Yes |
+| `GET` | `/api/insights/papers/:paperId/related` | Related-paper recommendations | Yes |
+| `GET` | `/api/insights/topics/trends` | Topic trend analytics | Yes |
+| `GET` | `/api/insights/papers/must-read` | Must-read scoring | Yes |
+| `GET` | `/api/insights/papers/duplicates` | Duplicate or near-duplicate candidates | Yes |
 
 ## Phase 2: Task Planning Approach
 
