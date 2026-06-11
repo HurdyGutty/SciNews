@@ -18,10 +18,25 @@ This quickstart describes how to validate the Database & Authentication feature 
 
 ## 1. Environment Configuration
 
-Create a backend environment file when the backend project exists:
+Create a backend environment file when the backend project exists. The Prisma schema uses both `DATABASE_URL` and `DIRECT_URL`, so configure both values for your database option.
+
+For Prisma Postgres or another hosted PostgreSQL provider, use the provider-supplied runtime/pooled URL for `DATABASE_URL` and the direct/non-pooled migration URL for `DIRECT_URL`:
 
 ```env
-DATABASE_URL="postgresql://USER:PASSWORD@localhost:5432/scinews"
+DATABASE_URL="YOUR_PRISMA_POSTGRES_OR_HOSTED_RUNTIME_DATABASE_URL"
+DIRECT_URL="YOUR_PRISMA_POSTGRES_OR_HOSTED_DIRECT_DATABASE_URL"
+```
+
+For local PostgreSQL development, both values can usually point to the same local database:
+
+```env
+DATABASE_URL="postgresql://USER:PASSWORD@localhost:5432/scinews?schema=public"
+DIRECT_URL="postgresql://USER:PASSWORD@localhost:5432/scinews?schema=public"
+```
+
+Then configure the remaining backend variables:
+
+```env
 JWT_SECRET="replace-with-local-development-secret"
 BCRYPT_COST="12"
 ARXIV_BASE_URL="https://export.arxiv.org/api/query"
@@ -81,6 +96,16 @@ npx prisma migrate dev
 npx prisma generate
 npm run prisma:seed
 ```
+
+For deployed or shared environments, apply committed migrations without creating new development migrations:
+
+```bash
+cd backend
+npm run prisma:deploy
+npm run prisma:generate
+```
+
+The migration history includes a PostgreSQL 15+ manual SQL migration that recreates the topic scoped-uniqueness index with `NULLS NOT DISTINCT`. This enforces that curated topics with `createdByUserId = NULL` cannot duplicate the same normalized name while still allowing different users to have private topics with the same normalized name.
 
 The seed command runs `backend/prisma/seed.ts` and creates deterministic local smoke-test data:
 

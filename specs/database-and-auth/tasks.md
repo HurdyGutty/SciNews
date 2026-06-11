@@ -55,7 +55,7 @@
 
 ## Phase 3: User Story 1 - Register, log in, and access a protected account (Priority: P1) 🎯 Core release
 
-**Goal**: Visitors can register an account and receive an authenticated session, log in later using email and password, and retrieve a safe authenticated profile.
+**Goal**: Visitors can register an account and receive a JWT Bearer access token, log in later using email and password, and retrieve a safe authenticated profile.
 
 **Independent Test**: Register a new account, log in with the same credentials, call `/api/auth/me`, and verify no password data is exposed.
 
@@ -97,7 +97,7 @@
 
 ### Implementation for User Story 2
 
-- [x] T034 [US2] Implement topic and arXiv category Zod schemas in `backend/src/validators/topic.schema.ts` and `backend/src/validators/arxiv-category.schema.ts`
+- [x] T034 [US2] Implement topic Zod schemas in `backend/src/validators/topic.schema.ts`, including `categoryCodes` request-body validation
 - [x] T035 [US2] Implement topic business logic in `backend/src/services/topic.service.ts`, including `CURATED` vs `USER_PRIVATE`, owner checks, category filters, scoped duplicate prevention, and private-topic auto-subscription
 - [x] T035A [US2] Implement arXiv category reference-data service and seed/static category list in `backend/src/services/arxiv-category.service.ts` and `backend/prisma/seed.ts`
 - [x] T036 [US2] Implement topic and arXiv category controllers in `backend/src/controllers/topic.controller.ts` and `backend/src/controllers/arxiv-category.controller.ts`
@@ -127,7 +127,7 @@
 - [x] T044 [US3] Implement paper ingestion and conflict-safe upsert logic in `backend/src/services/paper.service.ts`
 - [x] T045 [US3] Implement fetch orchestration for tracked topics in `backend/src/services/fetch.service.ts`
 - [x] T046 [US3] Add optional internal/admin-safe fetch trigger route in `backend/src/routes/paper.routes.ts` if needed for local smoke testing
-- [x] T047 [US3] Ensure paper-created events are published through an injectable event boundary in `backend/src/services/sse.service.ts`
+- [x] T047 [US3] Ensure `paper.created` events are published through an injectable event boundary in `backend/src/services/sse.service.ts`
 
 **Checkpoint**: US3 stores arXiv paper metadata safely without duplicates.
 
@@ -230,8 +230,9 @@
 - Added admin-safe local fetch trigger: `POST /api/papers/fetch?maxResults=1`, protected by Bearer auth and `ADMIN` role.
 - Added frontend **Admin fetch papers** control on the Papers page for admin users; it calls the protected manual fetch endpoint, reports fetched/created/failed counts, and refreshes the paper feed.
 - Seed data now includes `admin@scinews.local` / `AdminPassword123!` for the local fetch smoke path.
-- Quickstart now documents that `ARXIV_FETCH_ENABLED="true"` starts the daily scheduler, `ARXIV_FETCH_RUN_IMMEDIATELY="false"` is recommended for local development, and arXiv `429 Rate exceeded` can occur after repeated startup/manual fetches.
-- Backend validation passed: `npx vitest run --reporter=dot && npm run build` (`23` test files, `102` tests; TypeScript build successful).
+- Quickstart now documents that `ARXIV_FETCH_ENABLED="false"` is recommended for local development; set it to `"true"` only when intentionally validating the daily scheduler, keep `ARXIV_FETCH_RUN_IMMEDIATELY="false"` to avoid startup fetches, and note that arXiv `429 Rate exceeded` can occur after repeated startup/manual fetches.
+- Added `npm run prisma:deploy` for applying committed migrations in deployed/shared environments, and added a PostgreSQL 15+ `NULLS NOT DISTINCT` migration so scoped topic uniqueness treats curated-topic `createdByUserId = NULL` values as duplicates when normalized name and visibility match.
+- Backend validation passed: `npm test -- --reporter=dot && npm run build` (`23` test files, `111` tests; TypeScript build successful).
 - Frontend validation passed: `npx vitest run --reporter=dot && npm run build` (`9` test files, `32` tests; production build successful).
 - Phase 6 hardening added summary-cache validity checks so blank summaries regenerate, plus full paper feed filters for keyword, topic, category, author, and publication date range.
 - Phase 6 scope clarification updated the paper feed requirement: normal users should see only papers associated with topics they currently track, enforced through `PaperTopic -> Topic -> UserTopic`; filters must not leak untracked or another user's private-topic papers.
