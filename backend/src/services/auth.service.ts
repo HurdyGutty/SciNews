@@ -17,7 +17,7 @@ export type LoginResult = {
     user: SafeUserProfile;
 };
 
-const DEFAULT_EXPIRES_IN_SECONDS = 900;
+const DEFAULT_EXPIRES_IN_SECONDS = 7200;
 
 export class AuthService {
     constructor(private readonly db: PrismaDatabase = prisma) { }

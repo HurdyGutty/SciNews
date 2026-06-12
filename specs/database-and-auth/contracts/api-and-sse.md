@@ -39,6 +39,8 @@ Authorization: Bearer <jwt-access-token>
 
 The token payload should include the authenticated user identifier and enough standard claims to validate expiration. API responses must never expose `password` or `passwordHash`.
 
+Access tokens expire after 2 hours (`expiresIn: 7200`). The React SPA stores the token locally for Bearer requests; when an authenticated API request receives `401 UNAUTHORIZED` for a missing, invalid, or expired token, the frontend clears the stored token and redirects the user to `/login`.
+
 ### Content Type
 
 REST request and response bodies use JSON unless otherwise noted:
@@ -60,6 +62,7 @@ All non-SSE endpoints return client-safe errors with this shape:
 
 ```json
 {
+  "success": false,
   "error": {
     "code": "VALIDATION_ERROR",
     "message": "Request validation failed.",
@@ -214,7 +217,7 @@ POST /api/auth/register
 {
   "accessToken": "jwt-access-token",
   "tokenType": "Bearer",
-  "expiresIn": 900,
+  "expiresIn": 7200,
   "user": {
     "id": "usr_123",
     "username": "alice",
@@ -256,7 +259,7 @@ Login uses the registered email address and password.
 {
   "accessToken": "jwt-access-token",
   "tokenType": "Bearer",
-  "expiresIn": 900,
+  "expiresIn": 7200,
   "user": {
     "id": "usr_123",
     "username": "alice",

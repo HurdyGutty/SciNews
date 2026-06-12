@@ -67,7 +67,7 @@ describe('AuthService', () => {
         });
         expect(result.accessToken).toEqual(expect.any(String));
         expect(result.tokenType).toBe('Bearer');
-        expect(result.expiresIn).toBe(900);
+        expect(result.expiresIn).toBe(7200);
         expect(result.user).not.toHaveProperty('passwordHash');
         expect(result.user).toMatchObject({ username: 'alice', email: 'alice@example.com', role: 'USER' });
     });
@@ -124,7 +124,7 @@ describe('AuthService', () => {
         expect(db.user.findFirst).toHaveBeenCalledWith({ where: { email: 'alice@example.com' } });
         expect(result.accessToken).toEqual(expect.any(String));
         expect(result.tokenType).toBe('Bearer');
-        expect(result.expiresIn).toBe(900);
+        expect(result.expiresIn).toBe(7200);
         expect(result.user).not.toHaveProperty('passwordHash');
     });
 

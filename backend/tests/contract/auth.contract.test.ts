@@ -71,7 +71,7 @@ describe('auth API contract', () => {
         expect(response.status).toBe(201);
         expect(response.body.accessToken).toEqual(expect.any(String));
         expect(response.body.tokenType).toBe('Bearer');
-        expect(response.body.expiresIn).toBe(900);
+        expect(response.body.expiresIn).toBe(7200);
         expect(response.body.user).toMatchObject({
             username: 'alice',
             email: 'alice@example.com',
