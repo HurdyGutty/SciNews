@@ -33,6 +33,9 @@ export type ApiClientOptions = {
     getToken?: () => string | null | undefined;
 };
 
+const AUTH_TOKEN_KEY = 'scinews.authToken';
+const LOGIN_PATH = '/login';
+
 export class ApiClient {
     private readonly baseUrl: string;
     private readonly getToken?: () => string | null | undefined;
@@ -72,6 +75,10 @@ export class ApiClient {
         const responseText = await response.text();
         const payload = responseText ? JSON.parse(responseText) as ApiResponse<T> | T : undefined;
 
+        if (response.status === 401 && token) {
+            redirectToLoginAfterExpiredToken();
+        }
+
         if (!response.ok) {
             throw new ApiClientError(response.status, payload as ApiFailure);
         }
@@ -101,5 +108,13 @@ function isApiFailure<T>(payload: ApiResponse<T> | T): payload is ApiFailure {
 }
 
 export const apiClient = new ApiClient({
-    getToken: () => localStorage.getItem('scinews.authToken')
+    getToken: () => localStorage.getItem(AUTH_TOKEN_KEY)
 });
+
+function redirectToLoginAfterExpiredToken() {
+    localStorage.removeItem(AUTH_TOKEN_KEY);
+
+    if (window.location.pathname !== LOGIN_PATH) {
+        window.location.replace(LOGIN_PATH);
+    }
+}

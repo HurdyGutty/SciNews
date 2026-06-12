@@ -56,7 +56,7 @@ describe('AuthProvider', () => {
         vi.mocked(authApi.register).mockResolvedValue({
             accessToken: 'register-token',
             tokenType: 'Bearer',
-            expiresIn: 900,
+            expiresIn: 7200,
             user
         });
 
@@ -77,7 +77,7 @@ describe('AuthProvider', () => {
         vi.mocked(authApi.login).mockResolvedValue({
             accessToken: 'login-token',
             tokenType: 'Bearer',
-            expiresIn: 900,
+            expiresIn: 7200,
             user
         });
 
